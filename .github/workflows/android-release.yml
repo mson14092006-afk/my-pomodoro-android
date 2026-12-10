@@ -126,7 +126,7 @@ jobs:
           ### Cài đặt hoặc cập nhật
           Trên Android 14 trở lên, tải **My-Pomodoro.apk** trong **Assets** rồi mở để cài.
           Nếu cập nhật, cài đè trực tiếp để giữ lịch sử khi chữ ký khớp.
-          Bật **My Pomodoro** trong **Cài đặt → Trợ năng** và cho phép thông báo nếu muốn nhận báo hết giờ.
+          Bật **Ghim ứng dụng** trong Cài đặt Android và cho phép thông báo nếu muốn nhận báo hết giờ.
           NOTES
           if gh release view "$RELEASE_TAG" --json isDraft >/dev/null 2>&1; then
             test "$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')" = true

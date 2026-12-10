@@ -8,5 +8,5 @@ data class Session(
     val boot: Int,
     val completedAt: Long? = null,
     val localDate: String? = null,
-    val usesAccessibility: Boolean = true,
+    val usesScreenPinning: Boolean = true,
 )

@@ -120,8 +120,8 @@ fun FocusApp(
         if (showSettings) {
             AlertDialog(
                 onDismissRequest = closeSettings,
-                title = { Text("Bật Trợ năng") },
-                text = { Text("Bật My Pomodoro trong Cài đặt Trợ năng để quay lại đồng hồ khi mở ứng dụng gây xao nhãng.") },
+                title = { Text("Bật Ghim ứng dụng") },
+                text = { Text("Tìm Ghim ứng dụng trong Cài đặt và bật tính năng. Quay lại, nhấn Bắt đầu khóa rồi xác nhận ghim.") },
                 confirmButton = { TextButton(onClick = openSettings) { Text("Mở cài đặt", color = Leaf) } },
                 dismissButton = { TextButton(onClick = closeSettings) { Text("Đóng", color = Leaf) } },
             )

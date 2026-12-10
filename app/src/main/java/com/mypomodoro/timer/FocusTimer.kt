@@ -12,13 +12,11 @@ import android.provider.Settings
 import com.mypomodoro.PomodoroApp
 import com.mypomodoro.data.repository.FocusRepository
 import com.mypomodoro.domain.model.Session
-import com.mypomodoro.blocking.FocusAccessibilityService
+import com.mypomodoro.screenpinning.ScreenPinning
 import com.mypomodoro.domain.usecase.GOAL_MINUTES
 import com.mypomodoro.domain.usecase.durations
 import com.mypomodoro.domain.usecase.streak
 import com.mypomodoro.notifications.FocusNotifications
-import android.accessibilityservice.AccessibilityServiceInfo
-import android.view.accessibility.AccessibilityManager
 import java.time.LocalDate
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -32,9 +30,8 @@ class FocusTimer(private val context: Context, private val repository: FocusRepo
     private val mutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val notifications = FocusNotifications(context)
-    private val restoredAt = SystemClock.elapsedRealtime()
-    private var redirectSession: Session? = null
-    private var disconnected = false
+    private val pinning = ScreenPinning(context)
+    private var unpin: (() -> Unit)? = null
     private val alarms = context.getSystemService(AlarmManager::class.java)
     private val pending = PendingIntent.getBroadcast(context, 0, Intent(context, DeadlineReceiver::class.java),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -53,35 +50,29 @@ class FocusTimer(private val context: Context, private val repository: FocusRepo
         }
     }
 
-    fun canRedirect(now: Long): Boolean =
-        FocusAccessibilityService.connected && redirectSession?.let { now < it.deadline } == true
-
-    fun onServiceDisconnected() {
-        redirectSession = null
-        disconnected = true
-        requestRefresh()
+    fun attach(callback: () -> Unit) {
+        unpin = callback
+        scope.launch {
+            refreshIfRunning()
+            val completed = session.first()
+            if (completed?.completedAt != null && completed.usesScreenPinning) unpin?.invoke()
+        }
     }
 
-    private fun serviceEnabled(): Boolean =
-        context.getSystemService(AccessibilityManager::class.java)
-            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            .any {
-                val info = it.resolveInfo.serviceInfo
-                info.packageName == context.packageName && info.name == FocusAccessibilityService::class.java.name
-            }
+    fun detach(callback: () -> Unit) {
+        if (unpin === callback) unpin = null
+    }
 
     fun clearNotice() { _notice.value = null }
     fun requestRefresh() { scope.launch { refreshIfRunning() } }
 
     suspend fun start(minutes: Int): Boolean = mutex.withLock {
-        if (minutes !in durations || !FocusAccessibilityService.connected || session.first() != null || boot < 0) return@withLock false
+        if (minutes !in durations || !pinning.active || session.first() != null || boot < 0) return@withLock false
         val elapsed = SystemClock.elapsedRealtime()
         val value = Session(UUID.randomUUID().toString(), minutes, System.currentTimeMillis(),
             elapsed + minutes * 60_000L, boot)
         alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, value.deadline, pending)
         repository.save(value)
-        if (FocusAccessibilityService.connected) redirectSession = value
-        disconnected = false
         clock.value = elapsed
         true
     }
@@ -89,31 +80,20 @@ class FocusTimer(private val context: Context, private val repository: FocusRepo
     suspend fun refreshIfRunning() = mutex.withLock {
         val elapsed = SystemClock.elapsedRealtime()
         clock.value = elapsed
-        val value = session.first()
-        if (value == null || value.completedAt != null) {
-            redirectSession = null
-            disconnected = false
-            return@withLock
-        }
-        val connected = FocusAccessibilityService.connected
-        val mayReconnect = !connected && !disconnected && elapsed - restoredAt < 5_000 && serviceEnabled()
-        if (value.boot != boot || !value.usesAccessibility || disconnected || (!connected && !mayReconnect)) {
-            redirectSession = null
+        val value = session.first() ?: return@withLock
+        if (value.completedAt != null) return@withLock
+        if (value.boot != boot || !value.usesScreenPinning || !pinning.active) {
             alarms.cancel(pending)
             repository.save(null)
-            _notice.value = "Phiên đã hủy vì hỗ trợ tập trung không còn hiệu lực."
+            _notice.value = "Phiên đã hủy vì ghim màn hình không còn hiệu lực."
             return@withLock
         }
-        if (!connected) return@withLock
-        if (elapsed < value.deadline) {
-            redirectSession = value
-            return@withLock
-        }
-        redirectSession = null
+        if (elapsed < value.deadline) return@withLock
         val finished = System.currentTimeMillis() - (elapsed - value.deadline)
         val day = Instant.ofEpochMilli(finished).atZone(ZoneId.systemDefault()).toLocalDate()
         repository.save(value.copy(completedAt = finished, localDate = day.toString()))
         alarms.cancel(pending)
+        unpin?.invoke()
         if (notifications.completion(value.id, value.minutes)) return@withLock
         val tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 35) }.getOrNull()
         if (tone != null) {
@@ -139,6 +119,7 @@ class FocusTimer(private val context: Context, private val repository: FocusRepo
                 notifications.goal(date.toString(), chain.takeIf { it > streak(before, today) } ?: 0)
             }
         }
+        if (value.usesScreenPinning) unpin?.invoke()
         repository.save(null)
     }
 }

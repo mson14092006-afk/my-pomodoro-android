@@ -22,7 +22,7 @@ class FocusRepository(context: Context) {
     private val deadline = longPreferencesKey("elapsed_deadline")
     private val boot = intPreferencesKey("boot_count")
     private val end = longPreferencesKey("completed_at")
-    private val accessibility = booleanPreferencesKey("accessibility_session")
+    private val screenPinning = booleanPreferencesKey("screen_pinning_session")
     private val date = stringPreferencesKey("local_date")
 
     val selection = preferences.data.map { selectedDuration(it[selected]) }
@@ -30,7 +30,7 @@ class FocusRepository(context: Context) {
         values[id]?.let {
             Session(it, values[minutes] ?: return@map null, values[start] ?: return@map null,
                 values[deadline] ?: return@map null, values[boot] ?: return@map null,
-                values[end], values[date], values[accessibility] ?: false)
+                values[end], values[date], values[screenPinning] ?: false)
         }
     }
     val totals = dao.totals().map { rows -> rows.associate { LocalDate.parse(it.localDate) to it.seconds / 60 } }
@@ -40,14 +40,14 @@ class FocusRepository(context: Context) {
     suspend fun save(value: Session?) {
         preferences.edit {
             if (value == null) {
-                listOf(id, minutes, start, deadline, boot, end, date, accessibility).forEach { key -> it.remove(key) }
+                listOf(id, minutes, start, deadline, boot, end, date, screenPinning).forEach { key -> it.remove(key) }
             } else {
                 it[id] = value.id
                 it[minutes] = value.minutes
                 it[start] = value.startedAt
                 it[deadline] = value.deadline
                 it[boot] = value.boot
-                it[accessibility] = value.usesAccessibility
+                it[screenPinning] = value.usesScreenPinning
                 if (value.completedAt != null && value.localDate != null) {
                     it[end] = value.completedAt
                     it[date] = value.localDate

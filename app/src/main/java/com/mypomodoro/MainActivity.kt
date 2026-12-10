@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,16 +12,16 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateOf
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
-import com.mypomodoro.blocking.FocusAccessibilityService
+import com.mypomodoro.screenpinning.ScreenPinning
 import com.mypomodoro.ui.screens.FocusApp
 import com.mypomodoro.viewmodel.FocusViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val pinning by lazy { ScreenPinning(this) }
+    private val unpin: () -> Unit = { if (pinning.active) runCatching { stopLockTask() } }
     private val model by viewModels<FocusViewModel>()
     private val requesting = mutableStateOf(false)
     private val showSettings = mutableStateOf(false)
@@ -35,21 +36,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         pendingMinutes = savedInstanceState?.getInt("pending_minutes")?.takeIf { it > 0 }
         enableEdgeToEdge()
-        lifecycleScope.launch {
-            model.session.collect { session ->
-                val bars = WindowCompat.getInsetsController(window, window.decorView)
-                bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                if (session != null && session.completedAt == null && session.usesAccessibility) {
-                    bars.hide(WindowInsetsCompat.Type.systemBars())
-                } else {
-                    bars.show(WindowInsetsCompat.Type.systemBars())
-                }
-            }
-        }
+        model.timer.attach(unpin)
         setContent {
             FocusApp(model, requesting.value, showSettings.value, ::requestFocus,
                 { showSettings.value = false },
-                { showSettings.value = false; startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+                { showSettings.value = false; startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) })
         }
     }
 
@@ -63,12 +54,13 @@ class MainActivity : ComponentActivity() {
         model.timer.requestRefresh()
     }
 
+    override fun onDestroy() {
+        model.timer.detach(unpin)
+        super.onDestroy()
+    }
+
     private fun requestFocus(minutes: Int) {
         if (requesting.value) return
-        if (!FocusAccessibilityService.connected) {
-            showSettings.value = true
-            return
-        }
         val preferences = getPreferences(MODE_PRIVATE)
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             !preferences.getBoolean("asked_notifications", false)) {
@@ -81,7 +73,20 @@ class MainActivity : ComponentActivity() {
         requesting.value = true
         lifecycleScope.launch {
             try {
-                if (!model.timer.start(minutes) && !FocusAccessibilityService.connected) showSettings.value = true
+                if (model.session.value != null) return@launch
+                if (runCatching { startLockTask() }.isFailure) {
+                    showSettings.value = true
+                    return@launch
+                }
+                val timeout = SystemClock.elapsedRealtime() + 20_000
+                while (!pinning.active && (!hasWindowFocus() || SystemClock.elapsedRealtime() < timeout)) {
+                    delay(150)
+                }
+                if (!pinning.active) {
+                    showSettings.value = true
+                } else if (!model.timer.start(minutes)) {
+                    unpin()
+                }
             } finally {
                 requesting.value = false
             }

@@ -1,5 +1,8 @@
 # My Pomodoro 1.1
 
+> Từ v1.0.1, Ghim ứng dụng thay dịch vụ Trợ năng. Phần mô tả Trợ năng dưới đây ghi lại hành vi của v1.0.0. Phiên Trợ năng đang chạy từ bản cũ bị hủy khi nâng cấp. Lịch sử và kết quả đã hoàn thành vẫn dùng được.
+
+
 ## Đã triển khai
 
 - Mốc 10p, 30p, 60p. Mốc 15p hoặc 45p đã lưu chuyển về 30p trên màn hình chính. Lịch sử phiên cũ được giữ.
@@ -29,3 +32,10 @@
 - APK debug đã xác minh chữ ký. applicationId: `com.mypomodoro`. versionCode: 2.
 - Merged Manifest và APK chỉ yêu cầu POST_NOTIFICATIONS và quyền nội bộ loại signature do thư viện AndroidX khai báo. Dịch vụ yêu cầu Android giữ quyền BIND_ACCESSIBILITY_SERVICE để bind. Không có INTERNET.
 - Kiểm tra cập nhật trên điện thoại vẫn đang chờ xác minh.
+
+## Xác minh bản sửa v1.0.1
+
+- APK ký cục bộ: `release-output/My-Pomodoro.apk`, versionCode 1000001, cùng chứng chỉ với v1.0.0.
+- 6 unit test Release đạt. Merged Manifest và APK chỉ yêu cầu POST_NOTIFICATIONS cùng quyền signature nội bộ của AndroidX. ProfileInstaller yêu cầu bên gửi phải giữ DUMP, ứng dụng không xin DUMP.
+- Kiểm tra OSV trên 107 tọa độ Maven runtime đã phân giải không có advisory khớp. Đây là đối chiếu cơ sở dữ liệu advisory, không phải quét mã độc.
+- ADB chưa thấy thiết bị. Cần kiểm tra Play Protect, ghim và cài đè trên điện thoại.

@@ -5,10 +5,23 @@
 1. Mở [Release mới nhất](https://github.com/mson14092006-afk/my-pomodoro-android/releases/latest) trên Android 14 trở lên.
 2. Mở **Assets** rồi chọn **My-Pomodoro.apk**, hoặc dùng [link tải trực tiếp](https://github.com/mson14092006-afk/my-pomodoro-android/releases/latest/download/My-Pomodoro.apk).
 3. Mở tệp. Khi Android hỏi, cho phép trình duyệt hoặc trình quản lý tệp bạn đang dùng cài APK.
-4. Trong My Pomodoro, bấm **Bắt đầu khóa**, mở **Cài đặt → Trợ năng** và bật **My Pomodoro**. Nếu Android báo cài đặt bị hạn chế, mở **Thông tin ứng dụng** của My Pomodoro và chọn **Cho phép cài đặt bị hạn chế** trong menu nếu thiết bị cung cấp mục này. Quay lại Trợ năng và bật dịch vụ.
+4. Với v1.0.1 trở lên, bật **Ghim ứng dụng** trong Cài đặt Android, rồi bấm **Bắt đầu khóa** và xác nhận ghim. v1.0.0 là bản cũ có Trợ năng.
 5. Cho phép **Thông báo** khi app hỏi nếu bạn muốn nhận báo hết giờ. Quyền cũng có thể đổi trong **Thông tin ứng dụng → Thông báo**.
 
 Cài đè APK mới để giữ dữ liệu Room, DataStore và chuỗi. Kiểm tra chữ ký nếu Android từ chối cập nhật. Không gỡ bản đang cài để xử lý lỗi khác chữ ký vì thao tác đó xóa dữ liệu app. Repo hiện công khai. Nếu chủ repo đổi sang Private sau này, đăng nhập GitHub bằng tài khoản có quyền rồi tải từ **Releases → Assets**.
+
+## Kiểm thử bằng ADB
+
+Tải Android SDK Platform-Tools. Trên điện thoại, bật **Tùy chọn nhà phát triển → Gỡ lỗi USB**. Kết nối cáp dữ liệu và xác nhận hộp thoại cho phép gỡ lỗi trên điện thoại.
+
+Từ thư mục dự án, chạy với APK v1.0.1 đã ký cục bộ:
+
+```sh
+adb devices
+adb install -r release-output/My-Pomodoro.apk
+```
+
+Chỉ cài khi thiết bị hiện trạng thái `device`. Trên Windows PowerShell, nếu ADB chưa có trong PATH, mở thư mục Platform-Tools và dùng `.\adb.exe` với đường dẫn đầy đủ đến APK. Giữ Google Play Protect bật. Nếu Android vẫn chặn bản sửa, ghi lại thông báo chính xác để phân biệt lý do.
 
 ## Phát hành phiên bản tiếp theo
 

@@ -28,8 +28,15 @@ fi
 badging=$("$build_tools/aapt" dump badging "$scratch/signed.apk")
 grep -Fq "package: name='com.mypomodoro' versionCode='$version_code' versionName='$version_name' " <<< "$badging"
 permissions=$("$build_tools/aapt" dump permissions "$scratch/signed.apk")
-if grep -Fq android.permission.INTERNET <<< "$permissions"; then
-    echo 'APK có quyền INTERNET.' >&2
+allowed=$(printf '%s\n' android.permission.POST_NOTIFICATIONS com.mypomodoro.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)
+requested=$(sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" <<< "$permissions" | sort -u)
+if [[ -n "$(comm -23 <(sort -u <<< "$requested") <(sort -u <<< "$allowed"))" ]]; then
+    echo 'APK yêu cầu quyền ngoài danh sách cho phép.' >&2
+    exit 1
+fi
+manifest=$("$build_tools/aapt" dump xmltree "$scratch/signed.apk" AndroidManifest.xml)
+if grep -Eq 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService' <<< "$manifest"; then
+    echo 'APK khai báo dịch vụ Trợ năng.' >&2
     exit 1
 fi
 

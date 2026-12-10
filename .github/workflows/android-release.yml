@@ -1,0 +1,136 @@
+name: Phát hành APK Android
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag phiên bản, ví dụ v1.0.0'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Kiểm tra phiên bản và Release hiện có
+        id: version
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          metadata="$(bash scripts/release-version.sh "$RELEASE_TAG")"
+          printf '%s\n' "$metadata" >> "$GITHUB_OUTPUT"
+          commit="$(git rev-parse HEAD)"
+          printf "commit=%s\n" "$commit" >> "$GITHUB_OUTPUT"
+          test -s "release-notes/$RELEASE_TAG.md" || {
+            echo "Thiếu changelog release-notes/$RELEASE_TAG.md." >&2
+            exit 1
+          }
+          remote_tag="$(git ls-remote origin "refs/tags/$RELEASE_TAG" "refs/tags/$RELEASE_TAG^{}")"
+          if [[ -n "$remote_tag" ]]; then
+            tagged_sha="$(tail -n 1 <<< "$remote_tag" | cut -f1)"
+            if [[ "$tagged_sha" != "$commit" ]]; then
+              echo 'Tag đã trỏ đến commit khác. Chạy workflow từ đúng tag hoặc commit.' >&2
+              exit 1
+            fi
+          fi
+          current_code="$(sed -n 's/^version_code=//p' <<< "$metadata")"
+          releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.draft == false) | .tag_name')"
+          while IFS= read -r released_tag; do
+            if released_metadata="$(bash scripts/release-version.sh "$released_tag" 2>/dev/null)"; then
+              released_code="$(sed -n 's/^version_code=//p' <<< "$released_metadata")"
+              if (( released_code >= current_code )); then
+                echo "Hãy chọn phiên bản cao hơn $released_tag; Release đã công bố sẽ được giữ nguyên." >&2
+                exit 1
+              fi
+            fi
+          done <<< "$releases"
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        with:
+          cache-read-only: false
+
+      - name: Chuẩn bị Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Chạy unit test và build Release APK
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          ./gradlew --no-daemon :app:testReleaseUnitTest :app:assembleRelease \
+            "-PreleaseVersionCode=$VERSION_CODE" "-PreleaseVersionName=$VERSION_NAME"
+
+      - name: Ký và xác minh APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?Thiếu secret ANDROID_KEYSTORE_BASE64}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Thiếu secret ANDROID_KEYSTORE_PASSWORD}"
+          umask 077
+          export ANDROID_KEYSTORE_FILE="$(mktemp "$RUNNER_TEMP/my-pomodoro.XXXXXX.p12")"
+          trap 'rm -f -- "$ANDROID_KEYSTORE_FILE"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
+          unset ANDROID_KEYSTORE_BASE64
+          bash scripts/sign-release-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk \
+            release-output/My-Pomodoro.apk "$VERSION_CODE" "$VERSION_NAME"
+
+      - name: Tạo Release và xác minh asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_COMMIT: ${{ steps.version.outputs.commit }}
+        run: |
+          set -euo pipefail
+          notes="$(mktemp "$RUNNER_TEMP/release-notes.XXXXXX")"
+          cat "release-notes/$RELEASE_TAG.md" > "$notes"
+          cat >> "$notes" <<'NOTES'
+
+          ### Cài đặt hoặc cập nhật
+          Trên Android 14 trở lên, tải **My-Pomodoro.apk** trong **Assets** rồi mở để cài.
+          Nếu cập nhật, cài đè trực tiếp để giữ lịch sử khi chữ ký khớp.
+          Bật **My Pomodoro** trong **Cài đặt → Trợ năng** và cho phép thông báo nếu muốn nhận báo hết giờ.
+          NOTES
+          if gh release view "$RELEASE_TAG" --json isDraft >/dev/null 2>&1; then
+            test "$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')" = true
+            if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq My-Pomodoro.apk; then
+              echo 'Bản nháp đã có APK. Kiểm tra bản nháp trước khi công bố hoặc thay asset.' >&2
+              exit 1
+            fi
+            gh release upload "$RELEASE_TAG" release-output/My-Pomodoro.apk
+          else
+            gh release create "$RELEASE_TAG" release-output/My-Pomodoro.apk --draft \
+              --target "$RELEASE_COMMIT" --title "$RELEASE_TAG" --notes-file "$notes"
+          fi
+          test "$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[] | select(.name == "My-Pomodoro.apk") | .size')" \
+            = "$(stat -c %s release-output/My-Pomodoro.apk)"
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          gh release view "$RELEASE_TAG" --json isDraft,url,assets \
+            --jq 'select(.isDraft == false).assets[] | select(.name == "My-Pomodoro.apk") | .url' \
+            | grep -F '/My-Pomodoro.apk'
+          gh release view "$RELEASE_TAG" --json url --jq '.url' >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,158 @@
+package com.mypomodoro.timer
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.SystemClock
+import android.provider.Settings
+import com.mypomodoro.PomodoroApp
+import com.mypomodoro.data.repository.FocusRepository
+import com.mypomodoro.domain.model.Session
+import com.mypomodoro.blocking.FocusAccessibilityService
+import com.mypomodoro.domain.usecase.GOAL_MINUTES
+import com.mypomodoro.domain.usecase.durations
+import com.mypomodoro.domain.usecase.streak
+import com.mypomodoro.notifications.FocusNotifications
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.view.accessibility.AccessibilityManager
+import java.time.LocalDate
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.Instant
+import java.time.ZoneId
+import java.util.UUID
+
+class FocusTimer(private val context: Context, private val repository: FocusRepository) {
+    private val mutex = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val notifications = FocusNotifications(context)
+    private val restoredAt = SystemClock.elapsedRealtime()
+    private var redirectSession: Session? = null
+    private var disconnected = false
+    private val alarms = context.getSystemService(AlarmManager::class.java)
+    private val pending = PendingIntent.getBroadcast(context, 0, Intent(context, DeadlineReceiver::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    private val boot get() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice = _notice.asStateFlow()
+    val session = repository.session
+    val clock = MutableStateFlow(SystemClock.elapsedRealtime())
+
+    init {
+        scope.launch {
+            while (isActive) {
+                refreshIfRunning()
+                delay(500)
+            }
+        }
+    }
+
+    fun canRedirect(now: Long): Boolean =
+        FocusAccessibilityService.connected && redirectSession?.let { now < it.deadline } == true
+
+    fun onServiceDisconnected() {
+        redirectSession = null
+        disconnected = true
+        requestRefresh()
+    }
+
+    private fun serviceEnabled(): Boolean =
+        context.getSystemService(AccessibilityManager::class.java)
+            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any {
+                val info = it.resolveInfo.serviceInfo
+                info.packageName == context.packageName && info.name == FocusAccessibilityService::class.java.name
+            }
+
+    fun clearNotice() { _notice.value = null }
+    fun requestRefresh() { scope.launch { refreshIfRunning() } }
+
+    suspend fun start(minutes: Int): Boolean = mutex.withLock {
+        if (minutes !in durations || !FocusAccessibilityService.connected || session.first() != null || boot < 0) return@withLock false
+        val elapsed = SystemClock.elapsedRealtime()
+        val value = Session(UUID.randomUUID().toString(), minutes, System.currentTimeMillis(),
+            elapsed + minutes * 60_000L, boot)
+        alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, value.deadline, pending)
+        repository.save(value)
+        if (FocusAccessibilityService.connected) redirectSession = value
+        disconnected = false
+        clock.value = elapsed
+        true
+    }
+
+    suspend fun refreshIfRunning() = mutex.withLock {
+        val elapsed = SystemClock.elapsedRealtime()
+        clock.value = elapsed
+        val value = session.first()
+        if (value == null || value.completedAt != null) {
+            redirectSession = null
+            disconnected = false
+            return@withLock
+        }
+        val connected = FocusAccessibilityService.connected
+        val mayReconnect = !connected && !disconnected && elapsed - restoredAt < 5_000 && serviceEnabled()
+        if (value.boot != boot || !value.usesAccessibility || disconnected || (!connected && !mayReconnect)) {
+            redirectSession = null
+            alarms.cancel(pending)
+            repository.save(null)
+            _notice.value = "Phiên đã hủy vì hỗ trợ tập trung không còn hiệu lực."
+            return@withLock
+        }
+        if (!connected) return@withLock
+        if (elapsed < value.deadline) {
+            redirectSession = value
+            return@withLock
+        }
+        redirectSession = null
+        val finished = System.currentTimeMillis() - (elapsed - value.deadline)
+        val day = Instant.ofEpochMilli(finished).atZone(ZoneId.systemDefault()).toLocalDate()
+        repository.save(value.copy(completedAt = finished, localDate = day.toString()))
+        alarms.cancel(pending)
+        if (notifications.completion(value.id, value.minutes)) return@withLock
+        val tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 35) }.getOrNull()
+        if (tone != null) {
+            tone.startTone(ToneGenerator.TONE_PROP_ACK, 250)
+            scope.launch {
+                delay(350)
+                tone.release()
+            }
+        }
+    }
+
+    suspend fun dismiss(credit: Boolean) = mutex.withLock {
+        val value = session.first() ?: return@withLock
+        if (value.completedAt == null) return@withLock
+        if (credit && repository.credit(value)) {
+            val date = LocalDate.parse(requireNotNull(value.localDate))
+            val totals = repository.totals.first()
+            val after = totals.getOrDefault(date, 0)
+            if (after >= GOAL_MINUTES && after - value.minutes < GOAL_MINUTES) {
+                val today = LocalDate.now()
+                val before = totals + (date to after - value.minutes)
+                val chain = streak(totals, today)
+                notifications.goal(date.toString(), chain.takeIf { it > streak(before, today) } ?: 0)
+            }
+        }
+        repository.save(null)
+    }
+}
+
+class DeadlineReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val result = goAsync()
+        val timer = (context.applicationContext as PomodoroApp).timer
+        CoroutineScope(Dispatchers.Main).launch {
+            try {
+                timer.refreshIfRunning()
+            } finally {
+                result.finish()
+            }
+        }
+    }
+}

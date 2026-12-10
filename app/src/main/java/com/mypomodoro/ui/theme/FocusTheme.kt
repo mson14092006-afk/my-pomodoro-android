@@ -1,0 +1,24 @@
+package com.mypomodoro.ui.theme
+
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+
+val Mist = Color(0xFFEFF5EF)
+val Sage = Color(0xFF779D83)
+val Ink = Color(0xFF334B40)
+val Leaf = Color(0xFF527361)
+val Pale = Color(0xFFDFE9DE)
+val Track = Color(0xFFD3E2D5)
+val DayGreen = Color(0xFFA2C6A8)
+
+@Composable
+fun FocusTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = Sage, onPrimary = Color.White, background = Mist, onBackground = Ink,
+            surface = Mist, onSurface = Ink, secondaryContainer = Pale, onSecondaryContainer = Ink,
+        ),
+        content = content,
+    )
+}

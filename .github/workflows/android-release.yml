@@ -72,7 +72,19 @@ jobs:
           cache-read-only: false
 
       - name: Chuẩn bị Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          set -eu
+          sdk="$RUNNER_TEMP/android-sdk"
+          archive="$RUNNER_TEMP/android-command-line-tools.zip"
+          mkdir -p "$sdk/cmdline-tools"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$archive"
+          printf '%s  %s\n' '2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258' "$archive" | sha256sum --check
+          unzip -q "$archive" -d "$sdk/cmdline-tools"
+          sdkmanager="$sdk/cmdline-tools/cmdline-tools/bin/sdkmanager"
+          yes | "$sdkmanager" --sdk_root="$sdk" --licenses >/dev/null
+          "$sdkmanager" --sdk_root="$sdk" "platforms;android-35" "build-tools;35.0.0"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
 
       - name: Chạy unit test và build Release APK
         env:

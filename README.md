@@ -16,7 +16,7 @@
 
 Trên Android 14 trở lên, mở link, tải APK và mở tệp để cài. Nếu Android hỏi, cho phép trình duyệt hoặc trình quản lý tệp đang dùng cài ứng dụng từ nguồn này.
 
-Bản v1.0.1 chỉ có tập trung. Để dùng thiền và danh hiệu, hãy dùng bản từ mã nguồn mới nhất.
+Từ v1.1.0, chọn **Thiền** để nghe nhạc nhẹ mà không cần ghim ứng dụng. Với chế độ **Tập trung**, làm theo các bước dưới đây.
 
 1. Bật **Ghim ứng dụng** trong Cài đặt Android.
 2. Mở My Pomodoro, bấm **Bắt đầu** và xác nhận hộp thoại ghim. Cho phép thông báo nếu muốn nhận báo hết giờ.

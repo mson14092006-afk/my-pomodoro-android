@@ -9,4 +9,5 @@ data class Session(
     val completedAt: Long? = null,
     val localDate: String? = null,
     val usesScreenPinning: Boolean = true,
+    val meditation: Boolean = false,
 )

@@ -13,11 +13,11 @@ val Track = Color(0xFFD3E2D5)
 val DayGreen = Color(0xFFA2C6A8)
 
 @Composable
-fun FocusTheme(content: @Composable () -> Unit) {
+fun FocusTheme(zen: Boolean = false, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = Sage, onPrimary = Color.White, background = Mist, onBackground = Ink,
-            surface = Mist, onSurface = Ink, secondaryContainer = Pale, onSecondaryContainer = Ink,
+            primary = if (zen) Color(0xFF594881) else Ink, onPrimary = Color.White, background = if (zen) Color(0xFFFFF6F2) else Mist, onBackground = Ink,
+            surface = Mist, onSurface = Ink, secondaryContainer = if (zen) Color(0xFFECE2F6) else Pale, onSecondaryContainer = Ink,
         ),
         content = content,
     )

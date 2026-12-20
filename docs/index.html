@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Pomodoro | Xem thử</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#eff5ef;color:#293f34;font:16px system-ui,sans-serif}
+main{display:flex;align-items:center;gap:clamp(40px,10vw,140px);padding:24px}
+h1{font-size:clamp(30px,4vw,53px);letter-spacing:-.05em;margin:0}
+p{color:#527361;line-height:1.6;margin:8px 0 24px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+a{text-decoration:none;color:inherit}
+nav a{background:#fff;border-radius:14px;text-align:center;padding:14px 8px;font-weight:600}
+nav a[aria-current]{background:#334b40;color:white}
+figure{margin:0;width:min(340px,43svh);position:relative;box-shadow:0 20px 50px #2a473529;overflow:hidden;border:7px solid #24332d;border-radius:30px}
+img{width:100%;display:block}
+figure a{position:absolute;border-radius:16px}
+figure a:hover,figure a:focus-visible{outline:2px solid #73aa91}
+footer{margin-top:22px;font-size:14px;display:flex;gap:20px;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:740px){main{flex-direction:column;gap:16px;padding:14px 8px;text-align:center}nav{display:flex;justify-content:center;gap:4px}nav a{font-size:13px;padding:12px 7px}p{font-size:13px;margin:4px 0 10px}figure{width:min(88vw,37svh)}footer{justify-content:center;margin-top:12px;font-size:13px}}
+</style>
+<main>
+<section>
+<h1>My Pomodoro</h1>
+<p>Ảnh chụp trên Android. Chọn màn hình để xem.</p>
+<nav aria-label="Màn hình">
+<a href="#tap-trung">Tập trung</a><a href="#thien">Thiền</a>
+<a href="#danh-hieu">Danh hiệu</a><a href="#chuoi">Chuỗi</a>
+</nav>
+<footer><a href="ranks.svg" target="_blank">20 danh hiệu</a><a href="https://github.com/mson14092006-afk/my-pomodoro-android">GitHub</a></footer>
+</section>
+<figure><img width="320" style="aspect-ratio:1/2" src="tap-trung.png" alt="Tập trung"></figure>
+</main>
+<script>
+const links=[...document.querySelectorAll('nav a')], frame=document.querySelector('figure'), image=frame.querySelector('img');
+let home=0;
+function show(){
+  const page=Math.max(0,links.findIndex(a=>a.hash===location.hash));
+  if(page<2)home=page;
+  links.forEach((a,i)=>i===page?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  image.src=links[page].hash.slice(1)+'.png';
+  image.alt=links[page].textContent;
+  frame.querySelectorAll('a').forEach(a=>a.remove());
+  const boxes=page<2?[[2,6,6,55,9],[3,62,6,33,9],[0,6,16,43,9],[1,51,16,43,9]]:
+    page===2?[[home,68,83,30,10]]:[[home,5,6,22,10]];
+  for(const [i,x,y,w,h] of boxes){
+    const a=document.createElement('a');
+    a.href=links[i].hash;
+    a.ariaLabel=links[i].textContent;
+    a.style.cssText='left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%';
+    frame.append(a);
+  }
+}
+addEventListener('hashchange',show);
+show();
+</script>
+</html>

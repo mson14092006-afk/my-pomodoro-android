@@ -10,20 +10,28 @@ data class FocusSession(
     val startedAt: Long,
     val completedAt: Long,
     @ColumnInfo(index = true) val localDate: String,
+    @ColumnInfo(defaultValue = "0") val meditation: Boolean = false,
 )
 
-data class DailyTotal(val localDate: String, val seconds: Int)
+data class DailyTotal(val localDate: String, val seconds: Int, val meditationSeconds: Int)
 
 @Dao
 interface FocusDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(session: FocusSession): Long
 
-    @Query("SELECT localDate, SUM(durationSeconds) AS seconds FROM FocusSession GROUP BY localDate")
+    @Query("SELECT localDate, SUM(durationSeconds) AS seconds, SUM(CASE WHEN meditation THEN durationSeconds ELSE 0 END) AS meditationSeconds FROM FocusSession GROUP BY localDate")
     fun totals(): Flow<List<DailyTotal>>
 }
 
-@Database(entities = [FocusSession::class], version = 1)
+@Database(entities = [FocusSession::class], version = 2)
 abstract class FocusDatabase : RoomDatabase() {
+    companion object {
+        val migration = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE FocusSession ADD COLUMN meditation INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+    }
     abstract fun focus(): FocusDao
 }

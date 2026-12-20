@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,17 +26,19 @@ class MainActivity : ComponentActivity() {
     private val model by viewModels<FocusViewModel>()
     private val requesting = mutableStateOf(false)
     private val showSettings = mutableStateOf(false)
+    private var pendingMeditation = false
     private var pendingMinutes: Int? = null
     private val requestNotification = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         val minutes = pendingMinutes
         pendingMinutes = null
-        if (minutes != null) requestFocus(minutes)
+        if (minutes != null) requestFocus(minutes, pendingMeditation)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingMinutes = savedInstanceState?.getInt("pending_minutes")?.takeIf { it > 0 }
-        enableEdgeToEdge()
+        pendingMeditation = savedInstanceState?.getBoolean("meditation") ?: false
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(0, 0))
         model.timer.attach(unpin)
         setContent {
             FocusApp(model, requesting.value, showSettings.value, ::requestFocus,
@@ -45,6 +48,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("meditation", pendingMeditation)
         pendingMinutes?.let { outState.putInt("pending_minutes", it) }
         super.onSaveInstanceState(outState)
     }
@@ -59,12 +63,13 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun requestFocus(minutes: Int) {
+    private fun requestFocus(minutes: Int, meditation: Boolean) {
         if (requesting.value) return
         val preferences = getPreferences(MODE_PRIVATE)
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             !preferences.getBoolean("asked_notifications", false)) {
             preferences.edit().putBoolean("asked_notifications", true).apply()
+            pendingMeditation = meditation
             pendingMinutes = minutes
             requestNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
@@ -74,6 +79,10 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 if (model.session.value != null) return@launch
+                if (meditation) {
+                    model.timer.start(minutes, true)
+                    return@launch
+                }
                 if (runCatching { startLockTask() }.isFailure) {
                     showSettings.value = true
                     return@launch

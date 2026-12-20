@@ -31,10 +31,11 @@ class FocusDatabaseTest {
             withDatabase(open()) { db ->
                 db.focus().insert(session)
                 assertEquals(-1L, db.focus().insert(session))
-                db.focus().insert(session.copy(id = "two", durationSeconds = 2700))
+                db.focus().insert(session.copy(id = "two", durationSeconds = 2700, meditation = true))
                 db.focus().insert(session.copy(id = "three", localDate = "2026-12-05"))
             }
             withDatabase(open()) { db ->
+                assertEquals(2700, db.focus().totals().first().single { it.localDate == "2026-12-04" }.meditationSeconds)
                 val totals = db.focus().totals().first().associate { it.localDate to it.seconds }
                 assertEquals(mapOf("2026-12-04" to 3600, "2026-12-05" to 900), totals)
             }

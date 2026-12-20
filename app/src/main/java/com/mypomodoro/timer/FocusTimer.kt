@@ -15,6 +15,7 @@ import com.mypomodoro.domain.model.Session
 import com.mypomodoro.screenpinning.ScreenPinning
 import com.mypomodoro.domain.usecase.GOAL_MINUTES
 import com.mypomodoro.domain.usecase.durations
+import com.mypomodoro.domain.usecase.meditationDurations
 import com.mypomodoro.domain.usecase.streak
 import com.mypomodoro.notifications.FocusNotifications
 import java.time.LocalDate
@@ -63,18 +64,32 @@ class FocusTimer(private val context: Context, private val repository: FocusRepo
         if (unpin === callback) unpin = null
     }
 
+    fun musicUnavailable() { _notice.value = "Nhạc đã dừng. Đồng hồ thiền vẫn chạy." }
     fun clearNotice() { _notice.value = null }
     fun requestRefresh() { scope.launch { refreshIfRunning() } }
 
-    suspend fun start(minutes: Int): Boolean = mutex.withLock {
-        if (minutes !in durations || !pinning.active || session.first() != null || boot < 0) return@withLock false
+    suspend fun start(minutes: Int, meditation: Boolean = false): Boolean = mutex.withLock {
+        val allowed = if (meditation) meditationDurations else durations
+        if (minutes !in allowed || (!meditation && !pinning.active) || session.first() != null || boot < 0) return@withLock false
         val elapsed = SystemClock.elapsedRealtime()
         val value = Session(UUID.randomUUID().toString(), minutes, System.currentTimeMillis(),
-            elapsed + minutes * 60_000L, boot)
+            elapsed + minutes * 60_000L, boot, usesScreenPinning = !meditation, meditation = meditation)
         alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, value.deadline, pending)
         repository.save(value)
+        if (meditation) {
+            runCatching { context.startForegroundService(Intent(context, MeditationService::class.java)) }
+                .onFailure { _notice.value = "Không thể khởi động nhạc thiền." }
+        }
         clock.value = elapsed
         true
+    }
+
+    suspend fun cancelMeditation() = mutex.withLock {
+        val value = session.first() ?: return@withLock
+        if (value.meditation && value.completedAt == null && SystemClock.elapsedRealtime() < value.deadline) {
+            alarms.cancel(pending)
+            repository.save(null)
+        }
     }
 
     suspend fun refreshIfRunning() = mutex.withLock {
@@ -82,10 +97,11 @@ class FocusTimer(private val context: Context, private val repository: FocusRepo
         clock.value = elapsed
         val value = session.first() ?: return@withLock
         if (value.completedAt != null) return@withLock
-        if (value.boot != boot || !value.usesScreenPinning || !pinning.active) {
+        if (value.boot != boot || (!value.meditation && (!value.usesScreenPinning || !pinning.active))) {
             alarms.cancel(pending)
             repository.save(null)
-            _notice.value = "Phiên đã hủy vì ghim màn hình không còn hiệu lực."
+            _notice.value = if (value.meditation) "Phiên thiền đã hủy do khởi động lại máy."
+                else "Phiên đã hủy vì ghim màn hình không còn hiệu lực."
             return@withLock
         }
         if (elapsed < value.deadline) return@withLock
@@ -93,8 +109,8 @@ class FocusTimer(private val context: Context, private val repository: FocusRepo
         val day = Instant.ofEpochMilli(finished).atZone(ZoneId.systemDefault()).toLocalDate()
         repository.save(value.copy(completedAt = finished, localDate = day.toString()))
         alarms.cancel(pending)
-        unpin?.invoke()
-        if (notifications.completion(value.id, value.minutes)) return@withLock
+        if (value.usesScreenPinning) unpin?.invoke()
+        if (notifications.completion(value.id, value.minutes, value.meditation) || value.meditation) return@withLock
         val tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 35) }.getOrNull()
         if (tone != null) {
             tone.startTone(ToneGenerator.TONE_PROP_ACK, 250)

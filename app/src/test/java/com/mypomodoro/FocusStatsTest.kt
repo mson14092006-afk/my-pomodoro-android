@@ -48,4 +48,22 @@ class FocusStatsTest {
         assertEquals(1, remainingSeconds(deadline, deadline - 1))
         assertEquals(0, remainingSeconds(deadline, deadline + 10_000))
     }
+
+    @Test fun meditationBonusDoesNotDoubleStreakMinutes() {
+        assertEquals(listOf(5, 10, 15, 30, 60), meditationDurations)
+        assertEquals(90, sessionXp(30, false) + sessionXp(30, true))
+        assertEquals(0, streak(mapOf(day to 30), day))
+        assertEquals(1, streak(mapOf(day to 60), day))
+    }
+
+    @Test fun levelAndRankThresholds() {
+        assertEquals(1, level(99))
+        assertEquals(2, level(100))
+        assertEquals(listOf(0, 100, 200, 400, 600, 900, 1200, 1500, 1900, 2300, 2800, 3400, 4100, 4900, 5700, 6500, 7300, 8100, 9000, 9900), Rank.entries.map { it.requiredXp })
+        Rank.entries.zipWithNext().forEach { (previous, next) ->
+            assertEquals(previous, rank(next.requiredXp - 1))
+            assertEquals(next, rank(next.requiredXp))
+        }
+        assertEquals(Rank.HUYEN_THOAI, rank(12000))
+    }
 }

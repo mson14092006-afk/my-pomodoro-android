@@ -1,8 +1,14 @@
 package com.mypomodoro.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.mypomodoro.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,7 +37,7 @@ fun FocusApp(
     model: FocusViewModel,
     requesting: Boolean,
     showSettings: Boolean,
-    start: (Int) -> Unit,
+    start: (Int, Boolean) -> Unit,
     closeSettings: () -> Unit,
     openSettings: () -> Unit,
 ) {
@@ -40,16 +47,25 @@ fun FocusApp(
     val elapsed by model.timer.clock.collectAsStateWithLifecycle()
     val notice by model.timer.notice.collectAsStateWithLifecycle()
     var history by rememberSaveable { mutableStateOf(false) }
+    val xp by model.xp.collectAsStateWithLifecycle()
+    val currentRank = rank(xp)
+    var meditation by rememberSaveable { mutableStateOf(false) }
+    var length by rememberSaveable { mutableIntStateOf(10) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    var cancel by rememberSaveable(session?.id) { mutableStateOf(false) }
+    var showRanks by rememberSaveable { mutableStateOf(false) }
     val today = remember(elapsed) { LocalDate.now() }
     val active = session
-    BackHandler(history || active != null || requesting) {
+    BackHandler(history || active?.usesScreenPinning == true || active?.completedAt != null || requesting) {
         if (active == null && !requesting) history = false
     }
 
-    FocusTheme {
-        Surface(Modifier.fillMaxSize(), color = Mist) {
+    val zen = active?.meditation ?: (meditation && !history)
+    val accent = if (zen) androidx.compose.ui.graphics.Color(0xFF594881) else Ink
+    FocusTheme(zen) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-                val ringSize = minOf(maxWidth * .76f, maxHeight * .44f, 320.dp)
+                val ringSize = minOf(maxWidth * .76f, maxHeight * .36f, 320.dp)
                 Column(
                     Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                         .padding(horizontal = 24.dp, vertical = 18.dp),
@@ -57,71 +73,141 @@ fun FocusApp(
                 ) {
                     when {
                         active?.completedAt != null -> {
-                            Title("My Pomodoro")
+                            Title(if (active.meditation) "Thiền" else "Tập trung")
                             Spacer(Modifier.height(48.dp))
                             Ring(1f, Modifier.size(ringSize), complete = true)
                             Text("${active.minutes} phút", fontSize = 38.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(38.dp))
-                            PrimaryAction("+", "Cộng thời gian") { model.finish(true) }
-                            TextButton(onClick = { model.finish(false) }) { Text("Cancel", color = Leaf) }
+                            PrimaryAction("Lưu  +${sessionXp(active.minutes, active.meditation)} XP") { model.finish(true) }
+                            TextButton(onClick = { model.finish(false) }) { Text("Bỏ qua", color = Leaf) }
                         }
                         active != null -> {
-                            Title("My Pomodoro")
-                            Spacer(Modifier.height(34.dp))
-                            LockMark()
+                            Title(if (active.meditation) "Thiền" else "Tập trung")
+                            Spacer(Modifier.height(14.dp))
+                            Scene(active.meditation)
                             Spacer(Modifier.height(20.dp))
                             val seconds = remainingSeconds(active.deadline, elapsed)
                             Clock(seconds, (active.deadline - elapsed).toFloat()
                                 .div(active.minutes * 60_000f).coerceIn(0f, 1f), ringSize)
                             Spacer(Modifier.height(24.dp))
-                            Text("Đang tập trung", color = Leaf)
+                            if (active.meditation) {
+                                notice?.let { Text(it, color = accent, fontSize = 13.sp) }
+                                TextButton(onClick = { cancel = true }) { Text("Dừng thiền") }
+                            } else {
+                                LockMark()
+                            }
                         }
                         history -> History(today, totals) { history = false }
                         else -> {
-                            Title("My Pomodoro")
-                            FilledTonalButton(onClick = { history = true }, enabled = !requesting,
-                                modifier = Modifier.padding(top = 8.dp)
-                                    .semantics { contentDescription = "Xem chuỗi tập trung" }) {
-                                Flame(Modifier.size(18.dp))
-                                Spacer(Modifier.width(7.dp))
-                                Text(streak(totals, today).toString())
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            Clock(selected * 60, 1f, ringSize)
-                            Spacer(Modifier.height(22.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                durations.forEach { value ->
-                                    FilterChip(selected == value, { model.choose(value) },
-                                        label = { Text("${value}p", maxLines = 1, fontSize = 12.sp) },
-                                        modifier = Modifier.weight(1f),
-                                        enabled = !requesting, border = null,
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = Pale, labelColor = Ink,
-                                            selectedContainerColor = Sage, selectedLabelColor = ColorWhite))
+                            val minutes = totals.getOrDefault(today, 0)
+                            val duration = if (meditation) length else selected
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween) {
+                                TextButton(onClick = { showRanks = true }, modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(0.dp)) {
+                                    BadgeArt(currentRank, Modifier.size(50.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Danh hiệu", color = accent, fontSize = 12.sp)
+                                        Text(currentRank.title, fontWeight = FontWeight.Bold, color = accent, fontSize = 16.sp)
+                                    }
+                                }
+                                FilledTonalButton(onClick = { history = true }, enabled = !requesting,
+                                    shape = RoundedCornerShape(18.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+                                    Flame(Modifier.size(22.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Column {
+                                        Text("Chuỗi", fontSize = 12.sp)
+                                        Text("${streak(totals, today)} ngày", fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
-                            Spacer(Modifier.height(14.dp))
-                            PrimaryAction(if (requesting) "Đang bắt đầu…" else "Bắt đầu khóa",
-                                enabled = !requesting) { start(selected) }
+                            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(false, true).forEach { mode ->
+                                    Choice(if (mode) "Thiền" else "Tập trung", meditation == mode, !requesting,
+                                        Modifier.weight(1f)) { meditation = mode }
+                                }
+                            }
+                            Scene(meditation)
+                            Text(String.format(Locale.ROOT, "%02d:00", duration), color = accent,
+                                fontSize = 46.sp, fontWeight = FontWeight.SemiBold)
+                            Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                (if (meditation) meditationDurations else durations).forEach { value ->
+                                    Choice(if (value == 60) "1 giờ" else "${value}p", duration == value,
+                                        !requesting, Modifier.weight(1f)) {
+                                        if (meditation) length = value else model.choose(value)
+                                    }
+                                }
+                            }
+                            PrimaryAction(if (requesting) "Đang bắt đầu…" else "Bắt đầu", enabled = !requesting) {
+                                if (meditation) start(length, true) else confirm = true
+                            }
                             Spacer(Modifier.height(20.dp))
-                            val minutes = totals.getOrDefault(today, 0)
-                            Text("$minutes phút", color = Leaf)
+                            Text("$minutes / $GOAL_MINUTES phút", color = accent)
                             Spacer(Modifier.height(8.dp))
                             LinearProgressIndicator(progress = { (minutes.toFloat() / GOAL_MINUTES).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth(.78f)
-                                    .semantics { contentDescription = "Mục tiêu $GOAL_MINUTES phút tập trung" },
-                                color = Sage, trackColor = Track)
+                                modifier = Modifier.fillMaxWidth(.86f), color = accent, trackColor = Track)
                             notice?.let { Text(it, Modifier.padding(top = 12.dp), color = Leaf, fontSize = 13.sp) }
                         }
                     }
                 }
             }
         }
+        if (confirm && active == null) {
+            AlertDialog(onDismissRequest = { confirm = false },
+                title = { Text("Bạn có chắc muốn tập trung $selected phút?") },
+                text = { Text("Ứng dụng sẽ được ghim. Bỏ ghim sớm sẽ hủy phiên.") },
+                confirmButton = { TextButton(onClick = { confirm = false; start(selected, false) }) { Text("Ghim ứng dụng") } },
+                dismissButton = { TextButton(onClick = { confirm = false }) { Text("Quay lại") } })
+        }
+        if (cancel && active?.meditation == true && active.completedAt == null) {
+            AlertDialog(onDismissRequest = { cancel = false }, title = { Text("Dừng thiền sớm?") },
+                text = { Text("Bạn sẽ mất phút và XP của phiên này.") },
+                confirmButton = { TextButton(onClick = { cancel = false; model.cancelMeditation() }) { Text("Dừng thiền") } },
+                dismissButton = { TextButton(onClick = { cancel = false }) { Text("Thiền tiếp") } })
+        }
+        if (showRanks) {
+            AlertDialog(onDismissRequest = { showRanks = false }, title = { Text("Danh hiệu") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Cấp ${level(xp)}", fontWeight = FontWeight.Bold)
+                            Text("$xp XP")
+                        }
+                        LinearProgressIndicator(
+                            progress = { (xp % XP_PER_LEVEL).toFloat() / XP_PER_LEVEL },
+                            modifier = Modifier.fillMaxWidth(), color = accent, trackColor = Track)
+                        val next = Rank.entries.firstOrNull { it.requiredXp > xp }
+                        Text(if (next == null) "Hạng cao nhất"
+                            else "Còn ${next.requiredXp - xp} XP để đạt ${next.title}",
+                            fontWeight = FontWeight.Bold, color = accent)
+                        val listState = rememberLazyListState(initialFirstVisibleItemIndex = currentRank.ordinal)
+                        LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), state = listState) {
+                            items(Rank.entries, key = { it.minLevel }) { tier ->
+                                val current = tier == currentRank
+                                Row(Modifier.fillMaxWidth()
+                                    .background(if (current) MaterialTheme.colorScheme.secondaryContainer
+                                        else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(16.dp))
+                                    .padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    BadgeArt(tier, Modifier.size(58.dp))
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(tier.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = accent)
+                                        Text("${tier.requiredXp} XP", fontSize = 13.sp)
+                                        if (current) Text("Hiện tại", color = accent, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }, confirmButton = { TextButton(onClick = { showRanks = false }) { Text("Đóng") } })
+        }
         if (showSettings) {
             AlertDialog(
                 onDismissRequest = closeSettings,
                 title = { Text("Bật Ghim ứng dụng") },
-                text = { Text("Tìm Ghim ứng dụng trong Cài đặt và bật tính năng. Quay lại, nhấn Bắt đầu khóa rồi xác nhận ghim.") },
+                text = { Text("Bật Ghim ứng dụng trong Cài đặt rồi thử lại.") },
                 confirmButton = { TextButton(onClick = openSettings) { Text("Mở cài đặt", color = Leaf) } },
                 dismissButton = { TextButton(onClick = closeSettings) { Text("Đóng", color = Leaf) } },
             )
@@ -129,7 +215,17 @@ fun FocusApp(
     }
 }
 
-private val ColorWhite = androidx.compose.ui.graphics.Color.White
+@Composable
+private fun Choice(label: String, selected: Boolean, enabled: Boolean, modifier: Modifier, choose: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Button(onClick = choose, enabled = enabled, modifier = modifier.heightIn(min = 48.dp).semantics { this.selected = selected },
+        contentPadding = PaddingValues(2.dp), shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (selected) colors.primary else colors.secondaryContainer,
+            contentColor = if (selected) colors.onPrimary else colors.onSecondaryContainer)) {
+        Text(label, fontWeight = FontWeight.SemiBold)
+    }
+}
 
 @Composable
 private fun Title(text: String) {
@@ -150,7 +246,7 @@ private fun Clock(seconds: Int, progress: Float, size: androidx.compose.ui.unit.
 private fun PrimaryAction(label: String, description: String = label, enabled: Boolean = true, action: () -> Unit) {
     Button(onClick = action, enabled = enabled, shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = description }) {
-        Text(label, fontSize = if (label == "+") 30.sp else 17.sp, fontWeight = FontWeight.Bold)
+        Text(label, fontSize = 17.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -219,4 +315,31 @@ private fun History(today: LocalDate, totals: Map<LocalDate, Int>, back: () -> U
         Text("Tổng tháng", color = Leaf)
         Text("${total / 60}h ${total % 60}m", color = Ink, fontWeight = FontWeight.Medium)
     }
+}
+
+@Composable
+private fun BadgeArt(tier: Rank, modifier: Modifier) {
+    val drawable = when (tier) {
+        Rank.TAN_THU -> R.drawable.rank_1
+        Rank.TAP_SU -> R.drawable.rank_2
+        Rank.MON_SINH -> R.drawable.rank_3
+        Rank.DE_TU -> R.drawable.rank_5
+        Rank.THIEN_SINH -> R.drawable.rank_7
+        Rank.HANH_GIA -> R.drawable.rank_10
+        Rank.TU_SI -> R.drawable.rank_13
+        Rank.TU_SI_TINH_ANH -> R.drawable.rank_16
+        Rank.HO_VE -> R.drawable.rank_20
+        Rank.HO_PHAP -> R.drawable.rank_24
+        Rank.DAI_HO_PHAP -> R.drawable.rank_29
+        Rank.TRUONG_LAO -> R.drawable.rank_35
+        Rank.THIEN_SU -> R.drawable.rank_42
+        Rank.DAI_THIEN_SU -> R.drawable.rank_50
+        Rank.TONG_SU -> R.drawable.rank_58
+        Rank.DAI_TONG_SU -> R.drawable.rank_66
+        Rank.CHUONG_MON -> R.drawable.rank_74
+        Rank.TO_SU -> R.drawable.rank_82
+        Rank.THIEN_THANH -> R.drawable.rank_91
+        Rank.HUYEN_THOAI -> R.drawable.rank_100
+    }
+    Image(painterResource(drawable), contentDescription = null, modifier = modifier)
 }

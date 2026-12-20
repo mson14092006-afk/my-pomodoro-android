@@ -1,17 +1,25 @@
 # My Pomodoro
 
-Ứng dụng tập trung offline cho Android 14 trở lên. Chọn 10p, 30p hoặc 60p và xem lịch sử theo tháng.
+Ứng dụng Android 14 trở lên với hai chế độ tập trung và thiền. Mỗi phút tập trung được 1 XP, mỗi phút thiền được 2 XP. Lưu đủ 60 phút trong ngày để giữ chuỗi.
+
+## Xem giao diện
+
+[Chọn màn hình trên Chrome](https://mson14092006-afk.github.io/my-pomodoro-android/) hoặc mở trực tiếp [Danh hiệu](docs/danh-hieu.png) và [Chuỗi](docs/chuoi.png).
+
+| Tập trung | Thiền | Danh hiệu | Chuỗi |
+| --- | --- | --- | --- |
+| ![Tập trung](docs/tap-trung.png) | ![Thiền](docs/thien.png) | ![Danh hiệu](docs/danh-hieu.png) | ![Chuỗi](docs/chuoi.png) |
 
 ## Download APK
 
-**[Tải My-Pomodoro.apk](https://github.com/mson14092006-afk/my-pomodoro-android/releases/latest/download/My-Pomodoro.apk)** · [Xem Releases](https://github.com/mson14092006-afk/my-pomodoro-android/releases/latest)
+**[Tải My-Pomodoro.apk](https://github.com/mson14092006-afk/my-pomodoro-android/releases/latest/download/My-Pomodoro.apk)** [Xem Releases](https://github.com/mson14092006-afk/my-pomodoro-android/releases/latest)
 
 Trên Android 14 trở lên, mở link, tải APK và mở tệp để cài. Nếu Android hỏi, cho phép trình duyệt hoặc trình quản lý tệp đang dùng cài ứng dụng từ nguồn này.
 
-Tải v1.0.1 trở lên để dùng Ghim ứng dụng. Bản v1.0.0 dùng Trợ năng.
+Bản v1.0.1 chỉ có tập trung. Để dùng thiền và danh hiệu, hãy dùng bản từ mã nguồn mới nhất.
 
 1. Bật **Ghim ứng dụng** trong Cài đặt Android.
-2. Mở My Pomodoro, bấm **Bắt đầu khóa** và xác nhận hộp thoại ghim. Cho phép thông báo nếu muốn nhận báo hết giờ.
+2. Mở My Pomodoro, bấm **Bắt đầu** và xác nhận hộp thoại ghim. Cho phép thông báo nếu muốn nhận báo hết giờ.
 3. Để cập nhật, cài đè APK có cùng chữ ký. Nếu Android báo chữ ký khác, giữ ứng dụng đang cài để bảo toàn lịch sử.
 
 Android giữ thao tác bỏ ghim. Bỏ ghim trước hạn sẽ hủy phiên. Cách cài APK kiểm thử bằng ADB có trong [RELEASE.md](RELEASE.md#kiểm-thử-bằng-adb).

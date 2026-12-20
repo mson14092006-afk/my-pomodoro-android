@@ -29,29 +29,37 @@ fun sessionXp(minutes: Int, meditation: Boolean) = minutes * if (meditation) 2 e
 
 const val XP_PER_LEVEL = 100
 
-enum class Rank(val minLevel: Int, val title: String) {
-    TAN_THU(1, "Tân Thủ"),
-    TAP_SU(2, "Tập Sự"),
-    MON_SINH(3, "Môn Sinh"),
-    DE_TU(5, "Đệ Tử"),
-    THIEN_SINH(7, "Thiền Sinh"),
-    HANH_GIA(10, "Hành Giả"),
-    TU_SI(13, "Tu Sĩ"),
-    TU_SI_TINH_ANH(16, "Tu Sĩ Tinh Anh"),
-    HO_VE(20, "Hộ Vệ"),
-    HO_PHAP(24, "Hộ Pháp"),
-    DAI_HO_PHAP(29, "Đại Hộ Pháp"),
-    TRUONG_LAO(35, "Trưởng Lão"),
-    THIEN_SU(42, "Thiền Sư"),
-    DAI_THIEN_SU(50, "Đại Thiền Sư"),
-    TONG_SU(58, "Tông Sư"),
-    DAI_TONG_SU(66, "Đại Tông Sư"),
-    CHUONG_MON(74, "Chưởng Môn"),
-    TO_SU(82, "Tổ Sư"),
-    THIEN_THANH(91, "Thiền Thánh"),
-    HUYEN_THOAI(100, "Huyền Thoại");
+enum class Rank(val title: String) {
+    TAN_THU("Tân Thủ"),
+    TAP_SU("Tập Sự"),
+    MON_SINH("Môn Sinh"),
+    DE_TU("Đệ Tử"),
+    THIEN_SINH("Thiền Sinh"),
+    HANH_GIA("Hành Giả"),
+    TU_SI("Tu Sĩ"),
+    TU_SI_TINH_ANH("Tu Sĩ Tinh Anh"),
+    HO_VE("Hộ Vệ"),
+    HO_PHAP("Hộ Pháp"),
+    DAI_HO_PHAP("Đại Hộ Pháp"),
+    TRUONG_LAO("Trưởng Lão"),
+    THIEN_SU("Thiền Sư"),
+    DAI_THIEN_SU("Đại Thiền Sư"),
+    TONG_SU("Tông Sư"),
+    DAI_TONG_SU("Đại Tông Sư"),
+    CHUONG_MON("Chưởng Môn"),
+    TO_SU("Tổ Sư"),
+    THIEN_THANH("Thiền Thánh"),
+    HUYEN_THOAI("Huyền Thoại");
 
-    val requiredXp get() = (minLevel - 1) * XP_PER_LEVEL
+    // Rank n unlocks at level n². The gap grows by two levels per promotion.
+    val minLevel = (ordinal + 1) * (ordinal + 1)
+    val requiredXp = (minLevel - 1) * XP_PER_LEVEL
+    val next get() = entries.getOrNull(ordinal + 1)
+
+    fun progress(xp: Int): Float {
+        val target = next ?: return 1f
+        return ((xp - requiredXp).toFloat() / (target.requiredXp - requiredXp)).coerceIn(0f, 1f)
+    }
 }
 
 fun level(xp: Int) = 1 + xp / XP_PER_LEVEL

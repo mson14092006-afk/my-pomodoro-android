@@ -29,7 +29,7 @@
 <path fill="#944629" d="M19 56L23 63L19 70L15 63Z M109 56L105 63L109 70L113 63Z"/>
 </g>
 <text x="405" y="248" font-family="DejaVu Serif" font-size="22" fill="#FFDAA0" text-anchor="middle">Tập Sự</text>
-<text x="405" y="276" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">100 XP</text>
+<text x="405" y="276" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">300 XP</text>
 <g transform="translate(603,81) scale(1.125)">
 <path fill="#944629" d="M19 63a45 45 0 1 0 90 0a45 45 0 1 0 -90 0Z"/>
 <path fill="#FFDAA0" d="M19 63A45 45 0 0 1 109 63L64 39Z"/>
@@ -44,7 +44,7 @@
 <path fill="#944629" d="M19 56L23 63L19 70L15 63Z M109 56L105 63L109 70L113 63Z"/>
 </g>
 <text x="675" y="248" font-family="DejaVu Serif" font-size="22" fill="#FFDAA0" text-anchor="middle">Môn Sinh</text>
-<text x="675" y="276" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">200 XP</text>
+<text x="675" y="276" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">800 XP</text>
 <g transform="translate(873,81) scale(1.125)">
 <path fill="#944629" d="M19 63a45 45 0 1 0 90 0a45 45 0 1 0 -90 0Z"/>
 <path fill="#FFDAA0" d="M19 63A45 45 0 0 1 109 63L64 39Z"/>
@@ -59,7 +59,7 @@
 <path fill="#944629" d="M19 56L23 63L19 70L15 63Z M109 56L105 63L109 70L113 63Z"/>
 </g>
 <text x="945" y="248" font-family="DejaVu Serif" font-size="22" fill="#FFDAA0" text-anchor="middle">Đệ Tử</text>
-<text x="945" y="276" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">400 XP</text>
+<text x="945" y="276" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">1.500 XP</text>
 <g transform="translate(63,308) scale(1.125)">
 <path fill="#138878" d="M64 6L108 39L105 84L64 120L23 84L20 39Z"/>
 <path fill="#ADFFDB" d="M64 6L108 39L64 28L20 39Z"/>
@@ -74,7 +74,7 @@
 <path fill="#138878" d="M19 56L23 63L19 70L15 63Z M109 56L105 63L109 70L113 63Z"/>
 </g>
 <text x="135" y="475" font-family="DejaVu Serif" font-size="22" fill="#ADFFDB" text-anchor="middle">Thiền Sinh</text>
-<text x="135" y="503" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">600 XP</text>
+<text x="135" y="503" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">2.400 XP</text>
 <g transform="translate(333,308) scale(1.125)">
 <path fill="#138878" d="M64 6L108 39L105 84L64 120L23 84L20 39Z"/>
 <path fill="#ADFFDB" d="M64 6L108 39L64 28L20 39Z"/>
@@ -89,7 +89,7 @@
 <path fill="#138878" d="M19 56L23 63L19 70L15 63Z M109 56L105 63L109 70L113 63Z"/>
 </g>
 <text x="405" y="475" font-family="DejaVu Serif" font-size="22" fill="#ADFFDB" text-anchor="middle">Hành Giả</text>
-<text x="405" y="503" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">900 XP</text>
+<text x="405" y="503" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">3.500 XP</text>
 <g transform="translate(603,308) scale(1.125)">
 <path fill="#138878" d="M64 6L108 39L105 84L64 120L23 84L20 39Z"/>
 <path fill="#ADFFDB" d="M64 6L108 39L64 28L20 39Z"/>
@@ -106,7 +106,7 @@
 <path fill="#138878" d="M19 56L23 63L19 70L15 63Z M109 56L105 63L109 70L113 63Z"/>
 </g>
 <text x="675" y="475" font-family="DejaVu Serif" font-size="22" fill="#ADFFDB" text-anchor="middle">Tu Sĩ</text>
-<text x="675" y="503" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">1.200 XP</text>
+<text x="675" y="503" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">4.800 XP</text>
 <g transform="translate(873,308) scale(1.125)">
 <path fill="#138878" d="M64 6L108 39L105 84L64 120L23 84L20 39Z"/>
 <path fill="#ADFFDB" d="M64 6L108 39L64 28L20 39Z"/>
@@ -124,7 +124,7 @@
 <path fill="#138878" d="M19 56L23 63L19 70L15 63Z M109 56L105 63L109 70L113 63Z"/>
 </g>
 <text x="945" y="475" font-family="DejaVu Serif" font-size="22" fill="#ADFFDB" text-anchor="middle">Tu Sĩ Tinh Anh</text>
-<text x="945" y="503" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">1.500 XP</text>
+<text x="945" y="503" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">6.300 XP</text>
 <g transform="translate(63,535) scale(1.125)">
 <path fill="#3262D4" d="M19 63a45 45 0 1 0 90 0a45 45 0 1 0 -90 0Z"/>
 <path fill="#C1F7FF" d="M19 63A45 45 0 0 1 109 63L64 39Z"/>
@@ -143,7 +143,7 @@
 <path fill="#3262D4" d="M19 56L23 63L19 70L15 63Z M109 56L105 63L109 70L113 63Z"/>
 </g>
 <text x="135" y="702" font-family="DejaVu Serif" font-size="22" fill="#C1F7FF" text-anchor="middle">Hộ Vệ</text>
-<text x="135" y="730" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">1.900 XP</text>
+<text x="135" y="730" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">8.000 XP</text>
 <g transform="translate(333,535) scale(1.125)">
 <path fill="#3262D4" d="M19 63a45 45 0 1 0 90 0a45 45 0 1 0 -90 0Z"/>
 <path fill="#C1F7FF" d="M19 63A45 45 0 0 1 109 63L64 39Z"/>
@@ -167,7 +167,7 @@
 <path fill="#3262D4" d="M19 56L23 63L19 70L15 63Z M109 56L105 63L109 70L113 63Z"/>
 </g>
 <text x="405" y="702" font-family="DejaVu Serif" font-size="22" fill="#C1F7FF" text-anchor="middle">Hộ Pháp</text>
-<text x="405" y="730" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">2.300 XP</text>
+<text x="405" y="730" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">9.900 XP</text>
 <g transform="translate(603,535) scale(1.125)">
 <path fill="#3262D4" d="M19 63a45 45 0 1 0 90 0a45 45 0 1 0 -90 0Z"/>
 <path fill="#C1F7FF" d="M19 63A45 45 0 0 1 109 63L64 39Z"/>
@@ -186,7 +186,7 @@
 <path fill="#3262D4" d="M19 56L23 63L19 70L15 63Z M109 56L105 63L109 70L113 63Z"/>
 </g>
 <text x="675" y="702" font-family="DejaVu Serif" font-size="22" fill="#C1F7FF" text-anchor="middle">Đại Hộ Pháp</text>
-<text x="675" y="730" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">2.800 XP</text>
+<text x="675" y="730" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">12.000 XP</text>
 <g transform="translate(873,535) scale(1.125)">
 <path fill="#3262D4" d="M19 63a45 45 0 1 0 90 0a45 45 0 1 0 -90 0Z"/>
 <path fill="#C1F7FF" d="M19 63A45 45 0 0 1 109 63L64 39Z"/>
@@ -205,7 +205,7 @@
 <path fill="#3262D4" d="M19 56L23 63L19 70L15 63Z M109 56L105 63L109 70L113 63Z"/>
 </g>
 <text x="945" y="702" font-family="DejaVu Serif" font-size="22" fill="#C1F7FF" text-anchor="middle">Trưởng Lão</text>
-<text x="945" y="730" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">3.400 XP</text>
+<text x="945" y="730" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">14.300 XP</text>
 <g transform="translate(63,762) scale(1.125)">
 <path fill="#7642CF" d="M50 47L4 23L12 58L36 79L13 68L26 90L64 108Z M78 47L124 23L116 58L92 79L115 68L102 90L64 108Z"/>
 <path fill="#F9DCFF" d="M47 47L4 23L11 38L41 62Z M81 47L124 23L117 38L87 62Z"/>
@@ -225,7 +225,7 @@
 <path fill="#F9DCFF" d="M64 86Q28 86 43 75L64 80Z M64 86Q100 86 85 75L64 80Z"/>
 </g>
 <text x="135" y="929" font-family="DejaVu Serif" font-size="22" fill="#F9DCFF" text-anchor="middle">Thiền Sư</text>
-<text x="135" y="957" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">4.100 XP</text>
+<text x="135" y="957" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">16.800 XP</text>
 <g transform="translate(333,762) scale(1.125)">
 <path fill="#7642CF" d="M50 47L4 23L12 58L36 79L13 68L26 90L64 108Z M78 47L124 23L116 58L92 79L115 68L102 90L64 108Z"/>
 <path fill="#F9DCFF" d="M47 47L4 23L11 38L41 62Z M81 47L124 23L117 38L87 62Z"/>
@@ -248,7 +248,7 @@
 <path fill="#F9DCFF" d="M40 83Q64 91 88 83Q64 99 40 83Z"/>
 </g>
 <text x="405" y="929" font-family="DejaVu Serif" font-size="22" fill="#F9DCFF" text-anchor="middle">Đại Thiền Sư</text>
-<text x="405" y="957" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">4.900 XP</text>
+<text x="405" y="957" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">19.500 XP</text>
 <g transform="translate(603,762) scale(1.125)">
 <path fill="#7642CF" d="M50 47L4 23L12 58L36 79L13 68L26 90L64 108Z M78 47L124 23L116 58L92 79L115 68L102 90L64 108Z"/>
 <path fill="#F9DCFF" d="M47 47L4 23L11 38L41 62Z M81 47L124 23L117 38L87 62Z"/>
@@ -268,7 +268,7 @@
 <path fill="#FFFFEF" d="M64 46l4.760000000000001 12.24 12.24 4.760000000000001 -12.24 4.760000000000001 -4.760000000000001 12.24 -4.760000000000001 -12.24 -12.24 -4.760000000000001 12.24 -4.760000000000001Z"/>
 </g>
 <text x="675" y="929" font-family="DejaVu Serif" font-size="22" fill="#F9DCFF" text-anchor="middle">Tông Sư</text>
-<text x="675" y="957" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">5.700 XP</text>
+<text x="675" y="957" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">22.400 XP</text>
 <g transform="translate(873,762) scale(1.125)">
 <path fill="#7642CF" d="M50 47L4 23L12 58L36 79L13 68L26 90L64 108Z M78 47L124 23L116 58L92 79L115 68L102 90L64 108Z"/>
 <path fill="#F9DCFF" d="M47 47L4 23L11 38L41 62Z M81 47L124 23L117 38L87 62Z"/>
@@ -288,7 +288,7 @@
 <path fill="#F9DCFF" d="M36 49L46 53L40 60Z M91 72L81 76L86 83Z"/>
 </g>
 <text x="945" y="929" font-family="DejaVu Serif" font-size="22" fill="#F9DCFF" text-anchor="middle">Đại Tông Sư</text>
-<text x="945" y="957" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">6.500 XP</text>
+<text x="945" y="957" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">25.500 XP</text>
 <g transform="translate(63,989) scale(1.125)">
 <path fill="#C58438" d="M50 47L4 23L12 58L36 79L13 68L26 90L64 108Z M78 47L124 23L116 58L92 79L115 68L102 90L64 108Z"/>
 <path fill="#FFFBD7" d="M47 47L4 23L11 38L41 62Z M81 47L124 23L117 38L87 62Z"/>
@@ -312,7 +312,7 @@
 <path fill="#102C46" d="M60 74H68V82H60Z"/>
 </g>
 <text x="135" y="1156" font-family="DejaVu Serif" font-size="22" fill="#FFFBD7" text-anchor="middle">Chưởng Môn</text>
-<text x="135" y="1184" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">7.300 XP</text>
+<text x="135" y="1184" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">28.800 XP</text>
 <g transform="translate(333,989) scale(1.125)">
 <path fill="#C58438" d="M50 47L4 23L12 58L36 79L13 68L26 90L64 108Z M78 47L124 23L116 58L92 79L115 68L102 90L64 108Z"/>
 <path fill="#FFFBD7" d="M47 47L4 23L11 38L41 62Z M81 47L124 23L117 38L87 62Z"/>
@@ -342,7 +342,7 @@
 <path fill="#FFFFEF" d="M64 76L71 91L64 88L57 91Z"/>
 </g>
 <text x="405" y="1156" font-family="DejaVu Serif" font-size="22" fill="#FFFBD7" text-anchor="middle">Tổ Sư</text>
-<text x="405" y="1184" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">8.100 XP</text>
+<text x="405" y="1184" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">32.300 XP</text>
 <g transform="translate(603,989) scale(1.125)">
 <path fill="#C58438" d="M50 47L4 23L12 58L36 79L13 68L26 90L64 108Z M78 47L124 23L116 58L92 79L115 68L102 90L64 108Z"/>
 <path fill="#FFFBD7" d="M47 47L4 23L11 38L41 62Z M81 47L124 23L117 38L87 62Z"/>
@@ -371,7 +371,7 @@
 <path fill="#FFFFEF" d="M26 47L29 56L36 60L29 63L26 72L23 63L16 60L23 56Z M102 47L99 56L92 60L99 63L102 72L105 63L112 60L105 56Z"/>
 </g>
 <text x="675" y="1156" font-family="DejaVu Serif" font-size="22" fill="#FFFBD7" text-anchor="middle">Thiền Thánh</text>
-<text x="675" y="1184" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">9.000 XP</text>
+<text x="675" y="1184" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">36.000 XP</text>
 <g transform="translate(873,989) scale(1.125)">
 <path fill="#D76622" d="M50 47L4 23L12 58L36 79L13 68L26 90L64 108Z M78 47L124 23L116 58L92 79L115 68L102 90L64 108Z"/>
 <path fill="#FFFFCC" d="M47 47L4 23L11 38L41 62Z M81 47L124 23L117 38L87 62Z"/>
@@ -397,4 +397,4 @@
 <path fill="#FFFFCC" d="M8 78L38 91L13 104L30 88Z M120 78L90 91L115 104L98 88Z"/>
 </g>
 <text x="945" y="1156" font-family="DejaVu Serif" font-size="22" fill="#FFFFCC" text-anchor="middle">Huyền Thoại</text>
-<text x="945" y="1184" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">9.900 XP</text></svg>
+<text x="945" y="1184" font-family="DejaVu Sans" font-size="15" fill="#B1BFD9" text-anchor="middle">39.900 XP</text></svg>

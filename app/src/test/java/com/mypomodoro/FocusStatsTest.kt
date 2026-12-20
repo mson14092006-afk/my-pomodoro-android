@@ -59,11 +59,28 @@ class FocusStatsTest {
     @Test fun levelAndRankThresholds() {
         assertEquals(1, level(99))
         assertEquals(2, level(100))
-        assertEquals(listOf(0, 100, 200, 400, 600, 900, 1200, 1500, 1900, 2300, 2800, 3400, 4100, 4900, 5700, 6500, 7300, 8100, 9000, 9900), Rank.entries.map { it.requiredXp })
+        assertEquals(
+            listOf(0, 300, 800, 1500, 2400, 3500, 4800, 6300, 8000, 9900,
+                12000, 14300, 16800, 19500, 22400, 25500, 28800, 32300, 36000, 39900),
+            Rank.entries.map { it.requiredXp }
+        )
         Rank.entries.zipWithNext().forEach { (previous, next) ->
             assertEquals(previous, rank(next.requiredXp - 1))
             assertEquals(next, rank(next.requiredXp))
         }
-        assertEquals(Rank.HUYEN_THOAI, rank(12000))
+        assertEquals(Rank.HUYEN_THOAI, rank(40000))
+    }
+
+    @Test fun existingXpKeepsLevelAndUsesNewRank() {
+        assertEquals(100, level(9900))
+        assertEquals(Rank.HO_PHAP, rank(9900))
+        assertEquals(Rank.THIEN_SU, rank(16800))
+    }
+
+    @Test fun progressResetsOnlyWhenPromotedAndStaysFullAtTop() {
+        assertEquals(0.5f, rank(150).progress(150), 0.001f)
+        assertEquals(0f, rank(300).progress(300), 0.001f)
+        assertEquals(0.6f, rank(600).progress(600), 0.001f)
+        assertEquals(1f, rank(39900).progress(39900), 0.001f)
     }
 }

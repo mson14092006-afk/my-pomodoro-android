@@ -3,12 +3,7 @@
 
 - Tập trung giữ mốc 10, 30, 60 phút và hỏi xác nhận trước khi ghim ứng dụng. Thiền không cần ghim, có các mốc 5, 10, 15, 30, 60 phút. Nhạc thiền phát lặp ngoại tuyến qua dịch vụ mediaPlayback.
 - Nút Lưu phiên ghi một lần theo ID. Mỗi phút tập trung được 1 XP, mỗi phút thiền được 2 XP. Chuỗi dùng tổng phút thực của cả hai chế độ, đạt từ 60 phút mỗi ngày.
-- Cấp bắt đầu từ 1 và tăng sau mỗi 100 XP. Có 20 danh hiệu. Mốc đầu gần nhau để người mới sớm lên hạng, mốc cuối giữ ở cấp 100.
-  - Tân Thủ (1), Tập Sự (2), Môn Sinh (3), Đệ Tử (5).
-  - Thiền Sinh (7), Hành Giả (10), Tu Sĩ (13), Tu Sĩ Tinh Anh (16).
-  - Hộ Vệ (20), Hộ Pháp (24), Đại Hộ Pháp (29), Trưởng Lão (35).
-  - Thiền Sư (42), Đại Thiền Sư (50), Tông Sư (58), Đại Tông Sư (66).
-  - Chưởng Môn (74), Tổ Sư (82), Thiền Thánh (91), Huyền Thoại (100).
+- Cấp bắt đầu từ 1 và tăng sau mỗi 100 XP. Có 20 danh hiệu. Từ v1.2.1, danh hiệu thứ n mở ở cấp n². Mỗi lần thăng hạng tiếp theo cần thêm 200 XP so với lần trước. Tên hạng được tính lại từ tổng XP đã lưu.
 - Room v2 thêm cột meditation mặc định 0, tính lịch sử v1 như tập trung. DataStore đánh dấu thiền riêng để không nhầm phiên Trợ năng cũ với phiên thiền.
 
 

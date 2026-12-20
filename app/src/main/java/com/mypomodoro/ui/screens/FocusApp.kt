@@ -193,9 +193,9 @@ fun FocusApp(
                             Text("$xp XP")
                         }
                         LinearProgressIndicator(
-                            progress = { (xp % XP_PER_LEVEL).toFloat() / XP_PER_LEVEL },
+                            progress = { currentRank.progress(xp) },
                             modifier = Modifier.fillMaxWidth(), color = accent, trackColor = Track)
-                        val next = Rank.entries.firstOrNull { it.requiredXp > xp }
+                        val next = currentRank.next
                         Text(if (next == null) "Hạng cao nhất"
                             else "Còn ${next.requiredXp - xp} XP để đạt ${next.title}",
                             fontWeight = FontWeight.Bold, color = accent)

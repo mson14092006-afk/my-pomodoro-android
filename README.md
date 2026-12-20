@@ -2,6 +2,12 @@
 
 Ứng dụng Android 14 trở lên với hai chế độ tập trung và thiền. Mỗi phút tập trung được 1 XP, mỗi phút thiền được 2 XP. Lưu đủ 60 phút trong ngày để giữ chuỗi.
 
+## Danh hiệu
+
+Mỗi 100 XP tăng một cấp. Danh hiệu thứ n mở ở cấp n². Thanh tiến độ đo quãng đường từ danh hiệu hiện tại đến danh hiệu tiếp theo. Từ v1.2.1, hạng hiển thị có thể thấp hơn khi cập nhật. XP, cấp và lịch sử vẫn được giữ nguyên.
+
+[Xem đủ 20 mốc XP](docs/ranks.svg)
+
 ## Âm thanh thiền
 
 Vào **Thiền → Âm thanh**. Chạm vào một ô để nghe thử hoặc chạm trái tim để thêm vào **Yêu thích**. Nhấn **Lưu** trước khi bắt đầu.

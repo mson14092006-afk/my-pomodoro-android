@@ -18,7 +18,11 @@ img{width:100%;display:block}
 figure a{position:absolute;border-radius:16px}
 figure a:hover,figure a:focus-visible{outline:2px solid #73aa91}
 footer{margin-top:22px;font-size:14px;display:flex;gap:20px;text-decoration:underline;text-underline-offset:4px}
-@media(max-width:740px){main{flex-direction:column;gap:16px;padding:14px 8px;text-align:center}nav{display:flex;justify-content:center;gap:4px}nav a{font-size:13px;padding:12px 7px}p{font-size:13px;margin:4px 0 10px}figure{width:min(88vw,37svh)}footer{justify-content:center;margin-top:12px;font-size:13px}}
+@media(max-width:740px){main{flex-direction:column;gap:16px;padding:14px 8px;text-align:center}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}nav a{font-size:13px;padding:12px 7px}p{font-size:13px;margin:4px 0 10px}figure{width:min(88vw,37svh)}footer{justify-content:center;margin-top:12px;font-size:13px}}
+.listen{margin-top:16px;display:flex;align-items:center;gap:10px;justify-content:space-between}
+select{border:0;border-radius:10px;background:white;color:inherit;font:inherit;padding:8px}
+audio{display:block;width:100%;height:42px;margin-top:8px}
+@media(max-width:740px){figure{width:min(84vw,32svh)}.listen{margin-top:8px}}
 </style>
 <main>
 <section>
@@ -27,13 +31,32 @@ footer{margin-top:22px;font-size:14px;display:flex;gap:20px;text-decoration:unde
 <nav aria-label="Màn hình">
 <a href="#tap-trung">Tập trung</a><a href="#thien">Thiền</a>
 <a href="#danh-hieu">Danh hiệu</a><a href="#chuoi">Chuỗi</a>
+<a href="#am-thanh">Âm thanh</a><a href="#phoi-am">Phối âm</a>
 </nav>
+<div class="listen"><label for="sound">Nghe thử 14 giây</label>
+<select id="sound"><option value="audio/rain.ogg">Mưa nhẹ</option>
+<option value="audio/waves.ogg">Sóng vỗ</option>
+<option value="audio/forest.ogg">Rừng xanh</option>
+<option value="audio/fire.ogg">Lửa trại</option>
+<option value="audio/stream.ogg">Suối chảy</option>
+<option value="audio/piano.ogg">Piano</option>
+<option value="audio/bamboo.ogg">Sáo trúc</option>
+<option value="audio/temple.ogg">Chuông chùa</option>
+<option value="audio/cosmos.ogg">Vũ trụ</option>
+<option value="audio/lotus.ogg">Zen</option>
+</select></div>
+<audio controls preload="none" src="audio/rain.ogg"></audio>
 <footer><a href="ranks.svg" target="_blank">20 danh hiệu</a><a href="https://github.com/mson14092006-afk/my-pomodoro-android">GitHub</a></footer>
 </section>
 <figure><img width="320" style="aspect-ratio:1/2" src="tap-trung.png" alt="Tập trung"></figure>
 </main>
 <script>
 const links=[...document.querySelectorAll('nav a')], frame=document.querySelector('figure'), image=frame.querySelector('img');
+const player=document.querySelector('audio');
+document.querySelector('#sound').addEventListener('change',event=>{
+  player.src=event.target.value;
+  player.play().catch(()=>{});
+});
 let home=0;
 function show(){
   const page=Math.max(0,links.findIndex(a=>a.hash===location.hash));
@@ -43,7 +66,9 @@ function show(){
   image.alt=links[page].textContent;
   frame.querySelectorAll('a').forEach(a=>a.remove());
   const boxes=page<2?[[2,6,6,55,9],[3,62,6,33,9],[0,6,16,43,9],[1,51,16,43,9]]:
-    page===2?[[home,68,83,30,10]]:[[home,5,6,22,10]];
+    page===2?[[home,68,83,30,10]]:page===3?[[home,5,6,22,10]]:
+    [[4,4,12,30,8],[5,66,12,30,8],[1,71,3,25,9],[1,50,87,48,8]];
+  if(page===1)boxes.push([4,6,63,88,8]);
   for(const [i,x,y,w,h] of boxes){
     const a=document.createElement('a');
     a.href=links[i].hash;

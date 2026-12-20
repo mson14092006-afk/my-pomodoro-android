@@ -28,7 +28,12 @@ fi
 badging=$("$build_tools/aapt" dump badging "$scratch/signed.apk")
 grep -Fq "package: name='com.mypomodoro' versionCode='$version_code' versionName='$version_name' " <<< "$badging"
 permissions=$("$build_tools/aapt" dump permissions "$scratch/signed.apk")
-allowed=$(printf '%s\n' android.permission.POST_NOTIFICATIONS com.mypomodoro.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)
+allowed=$(printf '%s\n' \
+    android.permission.POST_NOTIFICATIONS \
+    android.permission.FOREGROUND_SERVICE \
+    android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK \
+    android.permission.WAKE_LOCK \
+    com.mypomodoro.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)
 requested=$(sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" <<< "$permissions" | sort -u)
 if [[ -n "$(comm -23 <(sort -u <<< "$requested") <(sort -u <<< "$allowed"))" ]]; then
     echo 'APK yêu cầu quyền ngoài danh sách cho phép.' >&2

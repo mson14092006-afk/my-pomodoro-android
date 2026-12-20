@@ -46,6 +46,8 @@ fun FocusApp(
     val totals by model.totals.collectAsStateWithLifecycle()
     val elapsed by model.timer.clock.collectAsStateWithLifecycle()
     val notice by model.timer.notice.collectAsStateWithLifecycle()
+    val sounds by model.sounds.plan.collectAsStateWithLifecycle()
+    var picker by remember { mutableStateOf(false) }
     var history by rememberSaveable { mutableStateOf(false) }
     val xp by model.xp.collectAsStateWithLifecycle()
     val currentRank = rank(xp)
@@ -64,7 +66,12 @@ fun FocusApp(
     val accent = if (zen) androidx.compose.ui.graphics.Color(0xFF594881) else Ink
     FocusTheme(zen) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+            if (picker && active == null) {
+                SoundPicker(sounds, close = { picker = false }) {
+                    model.sounds.save(it)
+                    picker = false
+                }
+            } else BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
                 val ringSize = minOf(maxWidth * .76f, maxHeight * .36f, 320.dp)
                 Column(
                     Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -91,6 +98,7 @@ fun FocusApp(
                                 .div(active.minutes * 60_000f).coerceIn(0f, 1f), ringSize)
                             Spacer(Modifier.height(24.dp))
                             if (active.meditation) {
+                                Text(model.sounds.sessionPlan().label, color = accent)
                                 notice?.let { Text(it, color = accent, fontSize = 13.sp) }
                                 TextButton(onClick = { cancel = true }) { Text("Dừng thiền") }
                             } else {
@@ -132,12 +140,21 @@ fun FocusApp(
                             Scene(meditation)
                             Text(String.format(Locale.ROOT, "%02d:00", duration), color = accent,
                                 fontSize = 46.sp, fontWeight = FontWeight.SemiBold)
-                            Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(vertical = if (meditation) 4.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 (if (meditation) meditationDurations else durations).forEach { value ->
                                     Choice(if (value == 60) "1 giờ" else "${value}p", duration == value,
                                         !requesting, Modifier.weight(1f)) {
                                         if (meditation) length = value else model.choose(value)
                                     }
+                                }
+                            }
+                            if (meditation) {
+                                TextButton(onClick = { picker = true }, enabled = !requesting,
+                                    modifier = Modifier.fillMaxWidth()) {
+                                    Text("Âm thanh", Modifier.weight(1f), fontSize = 14.sp)
+                                    Text(sounds.label, fontSize = 15.sp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("›", fontSize = 24.sp)
                                 }
                             }
                             PrimaryAction(if (requesting) "Đang bắt đầu…" else "Bắt đầu", enabled = !requesting) {
@@ -216,7 +233,7 @@ fun FocusApp(
 }
 
 @Composable
-private fun Choice(label: String, selected: Boolean, enabled: Boolean, modifier: Modifier, choose: () -> Unit) {
+internal fun Choice(label: String, selected: Boolean, enabled: Boolean, modifier: Modifier, choose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Button(onClick = choose, enabled = enabled, modifier = modifier.heightIn(min = 48.dp).semantics { this.selected = selected },
         contentPadding = PaddingValues(2.dp), shape = RoundedCornerShape(16.dp),

@@ -77,8 +77,12 @@ class FocusTimer(private val context: Context, private val repository: FocusRepo
         alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, value.deadline, pending)
         repository.save(value)
         if (meditation) {
-            runCatching { context.startForegroundService(Intent(context, MeditationService::class.java)) }
-                .onFailure { _notice.value = "Không thể khởi động nhạc thiền." }
+            val sounds = (context.applicationContext as PomodoroApp).sounds
+            sounds.prepareSession()
+            if (sounds.sessionPlan().levels().isNotEmpty()) {
+                runCatching { context.startForegroundService(Intent(context, MeditationService::class.java)) }
+                    .onFailure { _notice.value = "Không thể khởi động nhạc thiền." }
+            }
         }
         clock.value = elapsed
         true

@@ -2,8 +2,7 @@ package com.mypomodoro.timer
 
 import android.app.*
 import android.content.Intent
-import android.media.*
-import android.os.PowerManager
+import com.mypomodoro.sound.LoopPlayer
 import com.mypomodoro.MainActivity
 import com.mypomodoro.PomodoroApp
 import com.mypomodoro.R
@@ -12,19 +11,14 @@ import kotlinx.coroutines.flow.first
 
 class MeditationService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var player: MediaPlayer? = null
-    private val audio by lazy { getSystemService(AudioManager::class.java) }
-    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-        .setOnAudioFocusChangeListener { change ->
-            when (change) {
-                AudioManager.AUDIOFOCUS_GAIN -> player?.start()
-                AudioManager.AUDIOFOCUS_LOSS -> {
-                    (application as PomodoroApp).timer.musicUnavailable()
-                    stopSelf()
-                }
-                else -> player?.pause()
-            }
-        }.build()
+    private var playback: Job? = null
+    private val app get() = application as PomodoroApp
+    private val player by lazy {
+        LoopPlayer(this, preview = false) {
+            app.timer.musicUnavailable()
+            stopSelf()
+        }
+    }
 
     override fun onBind(intent: Intent?) = null
 
@@ -37,36 +31,31 @@ class MeditationService : Service() {
         startForeground(2, Notification.Builder(this, "music")
             .setSmallIcon(R.drawable.ic_notification).setContentTitle("Đang thiền")
             .setContentText("Chạm để quay lại đồng hồ").setContentIntent(open).setOngoing(true).build())
-        scope.launch {
-            val timer = (application as PomodoroApp).timer
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        playback?.cancel()
+        playback = scope.launch {
+            val timer = app.timer
             timer.refreshIfRunning()
             val current = timer.session.first()
-            if (current?.meditation != true || current.completedAt != null) {
-                stopSelf()
-                return@launch
-            }
-            if (audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-                player = MediaPlayer.create(this@MeditationService, R.raw.lotus)?.apply {
-                    setWakeMode(this@MeditationService, PowerManager.PARTIAL_WAKE_LOCK)
-                    isLooping = true
-                    start()
+            if (current?.meditation == true && current.completedAt == null) {
+                val plan = app.sounds.sessionPlan()
+                player.play(plan)
+                val ended = timer.session.first { it?.id != current.id || it.completedAt != null }
+                if (ended?.id == current.id && plan.bell && plan.volume > 0f) {
+                    player.finish(plan.volume)
+                    delay(5100)
                 }
             }
-            if (player == null) {
-                timer.musicUnavailable()
-                stopSelf()
-                return@launch
-            }
-            timer.session.first { it?.id != current.id || it.completedAt != null }
-            stopSelf()
+            stopSelf(startId)
         }
+        return START_STICKY
     }
 
     override fun onDestroy() {
         scope.cancel()
-        audio.abandonAudioFocusRequest(focus)
-        player?.release()
-        player = null
+        player.close()
         super.onDestroy()
     }
 }

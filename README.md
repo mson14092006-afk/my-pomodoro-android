@@ -2,6 +2,15 @@
 
 Ứng dụng Android 14 trở lên với hai chế độ tập trung và thiền. Mỗi phút tập trung được 1 XP, mỗi phút thiền được 2 XP. Lưu đủ 60 phút trong ngày để giữ chuỗi.
 
+## Âm thanh thiền
+
+Vào **Thiền → Âm thanh**. Chạm vào một ô để nghe thử hoặc chạm trái tim để thêm vào **Yêu thích**. Nhấn **Lưu** trước khi bắt đầu.
+
+- **Ngẫu nhiên** chọn lại khi bắt đầu mỗi phiên, tránh trùng bài vừa phát.
+- **Phối âm** cho phép kết hợp nhiều âm thanh. Kéo một thanh về 0% để tắt riêng âm đó. App nhớ một bản phối trên thiết bị.
+- **Im lặng** tắt cả nhạc và chuông. Với các chế độ có nhạc, có thể tắt riêng chuông kết thúc.
+- Mỗi bản dài 48 giây và phát lặp ngoại tuyến. “Sóng vỗ” sử dụng một đoạn từ [Waves.ogg của Dsw4](https://commons.wikimedia.org/wiki/File:Waves.ogg), thu tại hồ Ontario và được tác giả đưa vào phạm vi công cộng. Đoạn này được chuyển thành mono, cân chỉnh âm lượng và làm mượt điểm lặp. Các bản còn lại và chuông kết thúc được tổng hợp cho ứng dụng.
+
 ## Xem giao diện
 
 [Chọn màn hình trên Chrome](https://mson14092006-afk.github.io/my-pomodoro-android/) hoặc mở trực tiếp [Danh hiệu](docs/danh-hieu.png) và [Chuỗi](docs/chuoi.png).

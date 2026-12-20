@@ -17,11 +17,12 @@ class FocusNotifications(private val context: Context) {
 
     init {
         manager.createNotificationChannel(NotificationChannel("completion", "Hoàn thành phiên", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel("meditation", "Kết thúc thiền", NotificationManager.IMPORTANCE_LOW))
         manager.createNotificationChannel(NotificationChannel("goal", "Mục tiêu mỗi ngày", NotificationManager.IMPORTANCE_LOW))
     }
 
     fun completion(id: String, minutes: Int, meditation: Boolean): Boolean =
-        send(id, "completion", "🎉 Chúc mừng bạn!", "Bạn đã hoàn thành $minutes phút ${if (meditation) "thiền" else "tập trung"}.")
+        send(id, if (meditation) "meditation" else "completion", "🎉 Chúc mừng bạn!", "Bạn đã hoàn thành $minutes phút ${if (meditation) "thiền" else "tập trung"}.")
 
     fun goal(day: String, chain: Int) {
         val message = if (chain > 1) {

@@ -13,6 +13,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.IBinder
@@ -26,6 +27,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.mypomodoro.MainActivity
+import com.mypomodoro.PomodoroApp
+import com.mypomodoro.settings.ReminderOptions
 import com.mypomodoro.R
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,22 +40,30 @@ class SocialReminder : Service() {
     private val windows by lazy { getSystemService(WindowManager::class.java) }
     private var view: LinearLayout? = null
     private var currentPackage: String? = null
-    private val cadence = ReminderCadence()
+    private val settings get() = (application as PomodoroApp).settings
+    private var options = ReminderOptions()
+    private var cadence = ReminderCadence()
+    private var screenGeneration = 0
     private var cursor = 0L
     private var monitor: Job? = null
     private var receiverRegistered = false
     private val screen = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = clearUsage()
+        override fun onReceive(context: Context, intent: Intent) {
+            screenGeneration++
+            clearUsage()
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP || !hasUsageAccess(this) || !Settings.canDrawOverlays(this)) {
+        if (intent?.action == STOP) settings.reminderEnabled = false
+        if (!settings.reminderEnabled || !hasUsageAccess(this) || !Settings.canDrawOverlays(this)) {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (monitor != null) return START_NOT_STICKY
+        if (monitor != null) return START_STICKY
+        updateOptions(settings.reminder.value)
         startForeground(710, statusNotification())
         _running.value = true
         cursor = System.currentTimeMillis()
@@ -65,7 +76,13 @@ class SocialReminder : Service() {
             }
             stopSelf()
         }
-        return START_NOT_STICKY
+        return START_STICKY
+    }
+
+    private fun updateOptions(value: ReminderOptions) {
+        options = value
+        cadence = ReminderCadence(value.minutes * 60_000L)
+        hidePrompt()
     }
 
     private fun clearUsage() {
@@ -83,6 +100,7 @@ class SocialReminder : Service() {
             clearUsage()
             return
         }
+        val screenAtQuery = screenGeneration
         val from = cursor
         cursor = now
         val updates = withContext(Dispatchers.IO) {
@@ -102,22 +120,24 @@ class SocialReminder : Service() {
             return
         }
         // The screen-off broadcast can arrive while reading usage events.
-        if (!getSystemService(PowerManager::class.java).isInteractive ||
+        if (screenAtQuery != screenGeneration || !getSystemService(PowerManager::class.java).isInteractive ||
             getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
             clearUsage()
             return
         }
+        val currentOptions = settings.reminder.value
+        if (options != currentOptions) updateOptions(currentOptions)
         for ((type, pkg) in updates) {
             if (type == UsageEvents.Event.ACTIVITY_RESUMED) {
                 currentPackage = pkg
-                if (pkg !in SOCIAL_APPS) {
+                if (options.appFor(pkg) == null) {
                     cadence.reset()
                     hidePrompt()
                 }
             }
         }
-        val app = SOCIAL_APPS[currentPackage] ?: return
-        if (cadence.tick(SystemClock.elapsedRealtime())) showPrompt(app)
+        val app = options.appFor(currentPackage) ?: return
+        if (cadence.tick(SystemClock.elapsedRealtime())) showPrompt(app.label, options.minutes)
     }
 
     private fun statusNotification(): Notification {
@@ -128,32 +148,34 @@ class SocialReminder : Service() {
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Nhắc tập trung")
-            .setContentText("Facebook, TikTok và Instagram")
+            .setContentText("Nhắc mạng xã hội đang bật")
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Tắt", stop).build())
             .build()
     }
 
-    private fun showPrompt(app: String) {
+    private fun showPrompt(app: String, minutes: Int) {
         hidePrompt()
+        val systemDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val dark = settings.appearance.value.isDark(systemDark)
         fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(24), dp(22), dp(24), dp(16))
             background = GradientDrawable().apply {
-                setColor(0xFFE2EDE1.toInt())
+                setColor(if (dark) 0xFF23352A.toInt() else 0xFFE2EDE1.toInt())
                 cornerRadius = dp(24).toFloat()
             }
             addView(TextView(context).apply {
-                text = "$app  15 phút"
+                text = "$app  $minutes phút"
                 textSize = 15f
-                setTextColor(0xFF527361.toInt())
+                setTextColor(if (dark) 0xFFBCCFC0.toInt() else 0xFF527361.toInt())
             })
             addView(TextView(context).apply {
                 text = "Đến lúc tập trung"
                 textSize = 24f
-                setTextColor(0xFF294437.toInt())
+                setTextColor(if (dark) 0xFFE4EFE2.toInt() else 0xFF294437.toInt())
                 setPadding(0, dp(4), 0, dp(12))
             })
             addView(Button(context).apply {
@@ -199,12 +221,6 @@ class SocialReminder : Service() {
         private const val STOP = "com.mypomodoro.STOP_REMINDER"
         private val _running = MutableStateFlow(false)
         val running = _running.asStateFlow()
-        private val SOCIAL_APPS = mapOf(
-            "com.facebook.katana" to "Facebook", "com.facebook.lite" to "Facebook",
-            "com.zhiliaoapp.musically" to "TikTok", "com.ss.android.ugc.trill" to "TikTok",
-            "com.zhiliaoapp.musically.go" to "TikTok", "com.instagram.android" to "Instagram",
-            "com.instagram.lite" to "Instagram"
-        )
 
         fun hasUsageAccess(context: Context): Boolean =
             context.getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(

@@ -1,17 +1,20 @@
 package com.mypomodoro.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
+internal val LocalDarkAppearance = staticCompositionLocalOf { false }
+
 @Composable
-fun FocusTheme(zen: Boolean = false, content: @Composable () -> Unit) {
+fun FocusTheme(zen: Boolean, dark: Boolean, content: @Composable () -> Unit) {
     val ink = Color(0xFF334B40)
     val mist = Color(0xFFEFF5EF)
-    val colors = if (isSystemInDarkTheme()) {
+    val colors = if (dark) {
         darkColorScheme(
             primary = if (zen) Color(0xFFD8C4F4) else Color(0xFFB2D9B9),
             onPrimary = if (zen) Color(0xFF33244B) else Color(0xFF173428),
@@ -34,5 +37,7 @@ fun FocusTheme(zen: Boolean = false, content: @Composable () -> Unit) {
             onSecondaryContainer = ink, surfaceVariant = Color(0xFFD3E2D5),
         )
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    CompositionLocalProvider(LocalDarkAppearance provides dark) {
+        MaterialTheme(colorScheme = colors, content = content)
+    }
 }

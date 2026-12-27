@@ -1,6 +1,13 @@
 package com.mypomodoro
 
 import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mypomodoro.settings.ReminderPermissions
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -26,11 +33,12 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     companion object {
         const val OPEN_FOCUS = "com.mypomodoro.OPEN_FOCUS"
+        const val OPEN_MEDITATION = "com.mypomodoro.OPEN_MEDITATION"
         const val OPEN_STREAK = "com.mypomodoro.OPEN_STREAK"
     }
 
     private val destination = mutableStateOf<Pair<String, Long>?>(null)
-    private val reminderPermissions = mutableStateOf(0 to false)
+    private val reminderPermissions = mutableStateOf(ReminderPermissions())
 
     private val pinning by lazy { ScreenPinning(this) }
     private val unpin: () -> Unit = { if (pinning.active) runCatching { stopLockTask() } }
@@ -53,11 +61,19 @@ class MainActivity : ComponentActivity() {
         model.timer.attach(unpin)
         handleDestination(intent)
         setContent {
+            val appearance by model.settings.appearance.collectAsStateWithLifecycle()
+            val dark = appearance.isDark(isSystemInDarkTheme())
+            SideEffect {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(0, 0) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(0xE6FFFFFF.toInt(), 0x80111B16.toInt()) { dark },
+                )
+            }
             FocusApp(model, requesting.value, showSettings.value, ::requestFocus,
                 { showSettings.value = false },
                 { showSettings.value = false; startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
                 destination.value, { destination.value = null }, reminderPermissions.value,
-                ::grantUsage, ::grantOverlay, ::toggleReminder)
+                ::grantUsage, ::grantOverlay, ::toggleReminder, ::pinWidget, appearance, dark)
         }
     }
 
@@ -75,7 +91,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleDestination(intent: Intent) {
         val action = intent.action
-        if (action == OPEN_STREAK || action == OPEN_FOCUS) {
+        if (action == OPEN_STREAK || action == OPEN_FOCUS || action == OPEN_MEDITATION) {
             destination.value = action to SystemClock.elapsedRealtime()
             intent.action = null
         }
@@ -89,17 +105,30 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
     }
 
+    private fun pinWidget(): Boolean {
+        val manager = AppWidgetManager.getInstance(this)
+        return runCatching {
+            manager.isRequestPinAppWidgetSupported &&
+                manager.requestPinAppWidget(ComponentName(this, ProgressWidget::class.java), null, null)
+        }.getOrDefault(false)
+    }
+
     private fun toggleReminder(enabled: Boolean): Boolean {
         val service = Intent(this, SocialReminder::class.java)
+        if (enabled && (!reminderPermissions.value.granted || model.settings.reminder.value.apps.isEmpty())) return false
+        model.settings.reminderEnabled = enabled
         return runCatching {
             if (enabled) startForegroundService(service) else stopService(service)
-        }.isSuccess
+        }.onFailure { model.settings.reminderEnabled = false }.isSuccess
     }
 
     override fun onResume() {
         super.onResume()
         model.timer.requestRefresh()
-        reminderPermissions.value = (if (SocialReminder.hasUsageAccess(this)) 1 else 0) to Settings.canDrawOverlays(this)
+        reminderPermissions.value = ReminderPermissions(SocialReminder.hasUsageAccess(this), Settings.canDrawOverlays(this))
+        if (model.settings.reminderEnabled && !SocialReminder.running.value && reminderPermissions.value.granted) {
+            toggleReminder(true)
+        }
         ProgressWidget.refresh(this)
     }
 

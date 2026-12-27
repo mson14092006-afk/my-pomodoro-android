@@ -3,5 +3,8 @@
     <string name="widget_description">Chuỗi ngày và mục tiêu tập trung</string>
     <color name="widget_surface">#E2EDE1</color>
     <color name="widget_ink">#294437</color>
-    <color name="widget_star">#865011</color>
+    <color name="widget_focus_surface">#C9DDCB</color>
+    <color name="widget_meditation_surface">#E3D9EF</color>
+    <color name="widget_flame_muted">#A1B7A7</color>
+    <color name="widget_today_outline">#62836C</color>
 </resources>

@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 
 class FocusViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as PomodoroApp
+    val settings = app.settings
     val sounds = app.sounds
     val timer = app.timer
     val session = timer.session.stateIn(viewModelScope, SharingStarted.Eagerly, null)

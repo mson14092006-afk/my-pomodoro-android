@@ -15,9 +15,9 @@ import androidx.compose.ui.res.painterResource
 import com.mypomodoro.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import com.mypomodoro.settings.Appearance
+import com.mypomodoro.settings.ReminderPermissions
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +41,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 
+private enum class FocusScreen { HOME, HISTORY, TITLES, SETTINGS, SOCIAL }
+
 @Composable
 fun FocusApp(
     model: FocusViewModel,
@@ -51,52 +53,55 @@ fun FocusApp(
     openSettings: () -> Unit,
     destination: Pair<String, Long>?,
     destinationHandled: () -> Unit,
-    reminderPermissions: Pair<Int, Boolean>,
+    reminderPermissions: ReminderPermissions,
     grantUsage: () -> Unit,
     grantOverlay: () -> Unit,
     toggleReminder: (Boolean) -> Boolean,
+    pinWidget: () -> Boolean,
+    appearance: Appearance,
+    dark: Boolean,
 ) {
     val session by model.session.collectAsStateWithLifecycle()
     val selected by model.selection.collectAsStateWithLifecycle()
     val days by model.days.collectAsStateWithLifecycle()
     val reward by model.timer.reward.collectAsStateWithLifecycle()
     val reminderRunning by SocialReminder.running.collectAsStateWithLifecycle()
+    val reminderOptions by model.settings.reminder.collectAsStateWithLifecycle()
     val elapsed by model.timer.clock.collectAsStateWithLifecycle()
     val notice by model.timer.notice.collectAsStateWithLifecycle()
     val sounds by model.sounds.plan.collectAsStateWithLifecycle()
     var picker by remember { mutableStateOf(false) }
-    var history by rememberSaveable { mutableStateOf(false) }
+    var screen by rememberSaveable { mutableStateOf(FocusScreen.HOME) }
     val xp = days.values.sumOf(DayProgress::xp)
     val currentRank = rank(xp)
     var meditation by rememberSaveable { mutableStateOf(false) }
     var length by rememberSaveable { mutableIntStateOf(10) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     var cancel by rememberSaveable(session?.id) { mutableStateOf(false) }
-    var showRanks by rememberSaveable { mutableStateOf(false) }
-    var reminderSettings by rememberSaveable { mutableStateOf(false) }
-    var reminderError by remember { mutableStateOf(false) }
     var reset by rememberSaveable { mutableStateOf(false) }
     val today = remember(elapsed / 1000) { LocalDate.now() }
-    val day = days[today] ?: DayProgress()
+    val pageScroll = rememberScrollState()
     LaunchedEffect(destination) {
         if (destination != null) {
             picker = false
-            showRanks = false
             confirm = false
-            reminderSettings = false
             reset = false
-            meditation = false
-            history = destination.first == MainActivity.OPEN_STREAK
+            meditation = destination.first == MainActivity.OPEN_MEDITATION
+            screen = if (destination.first == MainActivity.OPEN_STREAK) FocusScreen.HISTORY else FocusScreen.HOME
+            pageScroll.scrollTo(0)
             destinationHandled()
         }
     }
     val active = session
-    BackHandler(history || active?.usesScreenPinning == true || active?.completedAt != null || requesting) {
-        if (active == null && !requesting) history = false
+    val goBack = {
+        screen = if (screen == FocusScreen.SOCIAL) FocusScreen.SETTINGS else FocusScreen.HOME
+    }
+    BackHandler(screen != FocusScreen.HOME || active?.usesScreenPinning == true || active?.completedAt != null || requesting) {
+        if (active == null && !requesting) goBack()
     }
 
-    val zen = active?.meditation ?: (meditation && !history)
-    FocusTheme(zen) {
+    val zen = active?.meditation ?: (meditation && screen == FocusScreen.HOME)
+    FocusTheme(zen, dark) {
         val accent = MaterialTheme.colorScheme.primary
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             if (picker && active == null) {
@@ -104,10 +109,27 @@ fun FocusApp(
                     model.sounds.save(it)
                     picker = false
                 }
+            } else if (active == null && screen in setOf(FocusScreen.SETTINGS, FocusScreen.SOCIAL, FocusScreen.TITLES)) {
+                Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
+                        when (screen) {
+                            FocusScreen.SETTINGS -> SettingsScreen(
+                                appearance, model.settings::setAppearance, { screen = FocusScreen.SOCIAL },
+                                pinWidget, { reset = true }, goBack,
+                            )
+                            FocusScreen.SOCIAL -> SocialSettingsScreen(
+                                reminderOptions, reminderRunning, reminderPermissions, toggleReminder,
+                                model.settings::setReminderMinutes, model.settings::setReminderApp, grantUsage, grantOverlay, goBack,
+                            )
+                            FocusScreen.TITLES -> TitlesScreen(xp, goBack)
+                            else -> Unit
+                        }
+                    }
+                }
             } else BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
                 val ringSize = minOf(maxWidth * .76f, maxHeight * .36f, 320.dp)
                 Column(
-                    Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                    Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(pageScroll)
                         .padding(horizontal = 24.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -140,37 +162,46 @@ fun FocusApp(
                                 LockMark()
                             }
                         }
-                        history -> History(today, days) { history = false }
+                        screen == FocusScreen.HISTORY -> History(today, days, goBack)
                         else -> {
-                            val minutes = if (meditation) day.meditation else day.focus
-                            val goal = if (meditation) MEDITATION_GOAL else GOAL_MINUTES
                             val duration = if (meditation) length else selected
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween) {
-                                TextButton(onClick = { showRanks = true }, modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(0.dp)) {
-                                    BadgeArt(currentRank, Modifier.size(50.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Cấp ${level(xp)}", color = accent, fontSize = 12.sp)
-                                        Text(currentRank.title, fontWeight = FontWeight.Bold, color = accent, fontSize = 16.sp)
-                                    }
-                                }
-                                FilledTonalButton(onClick = { history = true }, enabled = !requesting,
-                                    shape = RoundedCornerShape(18.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
-                                    Flame(Modifier.size(22.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Column {
-                                        Text("Chuỗi", fontSize = 12.sp)
-                                        Text("${completedStreak(days, today)} ngày", fontWeight = FontWeight.Bold)
-                                    }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (meditation) "Thiền" else "Tập trung", Modifier.weight(1f),
+                                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                IconButton(onClick = { screen = FocusScreen.SETTINGS }, enabled = !requesting) {
+                                    Icon(painterResource(R.drawable.ic_ui_settings), "Cài đặt", tint = accent)
                                 }
                             }
-                            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(false, true).forEach { mode ->
-                                    Choice(if (mode) "Thiền" else "Tập trung", meditation == mode, !requesting,
-                                        Modifier.weight(1f)) { meditation = mode }
+                            Row(
+                                Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Surface(
+                                    onClick = { screen = FocusScreen.TITLES }, enabled = !requesting,
+                                    modifier = Modifier.weight(1f).fillMaxHeight(), shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                ) {
+                                    Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        BadgeArt(currentRank, Modifier.size(46.dp))
+                                        Spacer(Modifier.width(5.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(currentRank.title, fontWeight = FontWeight.Bold, maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis)
+                                            Text("Cấp ${level(xp)}", fontSize = 12.sp)
+                                        }
+                                        Text("›", fontSize = 20.sp)
+                                    }
+                                }
+                                Surface(
+                                    onClick = { screen = FocusScreen.HISTORY }, enabled = !requesting,
+                                    modifier = Modifier.fillMaxHeight(), shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                ) {
+                                    Column(Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Flame(Modifier.size(25.dp))
+                                        Text("${completedStreak(days, today)} ngày", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
                                 }
                             }
                             Scene(meditation)
@@ -196,14 +227,15 @@ fun FocusApp(
                             PrimaryAction(if (requesting) "Đang bắt đầu…" else "Bắt đầu", enabled = !requesting) {
                                 if (meditation) start(length, true) else confirm = true
                             }
-                            Spacer(Modifier.height(20.dp))
-                            Text(if (day.complete) "★  Hôm nay" else "$minutes / $goal phút", color = accent)
-                            Spacer(Modifier.height(8.dp))
-                            LinearProgressIndicator(progress = { (minutes.toFloat() / goal).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth(.86f), color = accent, trackColor = MaterialTheme.colorScheme.surfaceVariant)
                             notice?.let { Text(it, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp) }
-                            TextButton(onClick = { reminderSettings = true }, enabled = !requesting) {
-                                Text(if (reminderRunning) "Nhắc 15 phút đang bật" else "Nhắc 15 phút")
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                listOf(false, true).forEach { mode ->
+                                    Choice(if (mode) "Thiền" else "Tập trung", meditation == mode, !requesting,
+                                        Modifier.weight(1f)) { meditation = mode }
+                                }
                             }
                         }
                     }
@@ -226,76 +258,12 @@ fun FocusApp(
         if (active == null) {
             reward?.let { RewardScene(it, model.timer::clearReward) }
         }
-        if (reminderSettings) {
-            AlertDialog(onDismissRequest = { reminderSettings = false; reminderError = false },
-                title = { Text("Nhắc 15 phút") },
-                text = {
-                    Column {
-                        Text("Facebook, TikTok và Instagram")
-                        Text("Bỏ qua sẽ nhắc lại sau 15 phút nếu bạn vẫn dùng.")
-                        if (reminderPermissions.first == 0) {
-                            TextButton(onClick = grantUsage) { Text("Cho phép xem thời gian dùng") }
-                        }
-                        if (!reminderPermissions.second) {
-                            TextButton(onClick = grantOverlay) { Text("Cho phép hiện lời nhắc") }
-                        }
-                        if (reminderError) Text("Chưa bật được lời nhắc. Vui lòng thử lại.")
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        enabled = reminderRunning || (reminderPermissions.first == 1 && reminderPermissions.second),
-                        onClick = {
-                            reminderError = !toggleReminder(!reminderRunning)
-                            if (!reminderError) reminderSettings = false
-                        }
-                    ) { Text(if (reminderRunning) "Tắt nhắc" else "Bật nhắc") }
-                },
-                dismissButton = { TextButton(onClick = { reminderSettings = false }) { Text("Đóng") } })
-        }
         if (reset && active == null) {
             AlertDialog(onDismissRequest = { reset = false },
                 title = { Text("Đặt lại tiến độ?") },
                 text = { Text("Xóa lịch sử, chuỗi, XP và danh hiệu. Bắt đầu lại ở Cấp 1. Âm thanh và cài đặt vẫn được giữ.") },
                 confirmButton = { TextButton(onClick = { reset = false; model.resetProgress() }) { Text("Đặt lại") } },
                 dismissButton = { TextButton(onClick = { reset = false }) { Text("Hủy") } })
-        }
-        if (showRanks) {
-            AlertDialog(onDismissRequest = { showRanks = false }, title = { Text("Danh hiệu") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Cấp ${level(xp)}", fontWeight = FontWeight.Bold)
-                            Text("$xp XP")
-                        }
-                        LinearProgressIndicator(
-                            progress = { (xp - levelThreshold(level(xp))).toFloat() / (levelThreshold(level(xp) + 1) - levelThreshold(level(xp))) },
-                            modifier = Modifier.fillMaxWidth(), color = accent, trackColor = MaterialTheme.colorScheme.surfaceVariant)
-                        val next = currentRank.next
-                        Text(if (next == null) "Hạng cao nhất"
-                            else "Còn ${next.requiredXp - xp} XP để đạt ${next.title}",
-                            fontWeight = FontWeight.Bold, color = accent)
-                        val listState = rememberLazyListState(initialFirstVisibleItemIndex = currentRank.ordinal)
-                        LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), state = listState) {
-                            items(Rank.entries, key = { it.minLevel }) { tier ->
-                                val current = tier == currentRank
-                                Row(Modifier.fillMaxWidth()
-                                    .background(if (current) MaterialTheme.colorScheme.secondaryContainer
-                                        else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(16.dp))
-                                    .padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    BadgeArt(tier, Modifier.size(58.dp).graphicsLayer { alpha = if (xp >= tier.requiredXp) 1f else .35f })
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(tier.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = accent)
-                                        Text("Cấp ${tier.minLevel}", fontSize = 13.sp)
-                                        if (xp < tier.requiredXp) Text("Chưa mở", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }, confirmButton = { TextButton(onClick = { showRanks = false }) { Text("Đóng") } },
-                dismissButton = { TextButton(onClick = { showRanks = false; reset = true }) { Text("Đặt lại tiến độ") } })
         }
         if (showSettings) {
             AlertDialog(
@@ -369,7 +337,6 @@ private fun History(today: LocalDate, days: Map<LocalDate, DayProgress>, back: (
             Text(dayMinutes(days.values.sumOf { it.focus + it.meditation }), fontWeight = FontWeight.SemiBold)
         }
     }
-    Text("Thiền 5p hoặc tập trung 60p", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { monthKey = month.minusMonths(1).toString(); dayKey = null },
             modifier = Modifier.semantics { contentDescription = "Tháng trước" }) { Text("‹", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 24.sp) }
@@ -410,7 +377,7 @@ private fun History(today: LocalDate, days: Map<LocalDate, DayProgress>, back: (
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(number.toString(), color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, lineHeight = 14.sp)
-                                if (progress.complete) Text("★", color = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFFFFC274) else Color(0xFF865011), fontSize = 11.sp, lineHeight = 11.sp)
+                                if (progress.complete) Flame(Modifier.size(14.dp))
                             }
                         }
                     }
@@ -462,7 +429,7 @@ private fun RewardScene(reward: Reward, close: () -> Unit) {
 }
 
 @Composable
-private fun BadgeArt(tier: Rank, modifier: Modifier) {
+internal fun BadgeArt(tier: Rank, modifier: Modifier) {
     val drawable = when (tier) {
         Rank.TAN_THU -> R.drawable.rank_1
         Rank.TAP_SU -> R.drawable.rank_2

@@ -1,7 +1,7 @@
 package com.mypomodoro.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
+import com.mypomodoro.ui.theme.LocalDarkAppearance
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun Scene(meditation: Boolean) {
-    val night = isSystemInDarkTheme()
+    val night = LocalDarkAppearance.current
     Canvas(Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(28.dp))) {
         scale(size.width / 360f, pivot = Offset.Zero) {
             val sky = when {

@@ -14,8 +14,9 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     val timer = app.timer
     val session = timer.session.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val selection = app.repository.selection.stateIn(viewModelScope, SharingStarted.Eagerly, 30)
-    val xp = app.repository.xp.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
-    val totals = app.repository.totals.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    val days = app.repository.days.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    fun resetProgress() { viewModelScope.launch { timer.resetProgress() } }
 
     fun choose(minutes: Int) { viewModelScope.launch { app.repository.choose(minutes) } }
     fun cancelMeditation() { viewModelScope.launch { timer.cancelMeditation() } }

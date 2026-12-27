@@ -1,0 +1,7 @@
+<resources>
+    <string name="widget_title">Chuỗi tập trung</string>
+    <string name="widget_description">Chuỗi ngày và mục tiêu tập trung</string>
+    <color name="widget_surface">#E2EDE1</color>
+    <color name="widget_ink">#294437</color>
+    <color name="widget_star">#865011</color>
+</resources>

@@ -1,6 +1,7 @@
 package com.mypomodoro.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -13,14 +14,19 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun Scene(meditation: Boolean) {
+    val night = isSystemInDarkTheme()
     Canvas(Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(28.dp))) {
         scale(size.width / 360f, pivot = Offset.Zero) {
-            val sky = if (meditation) listOf(Color(0xFF958BC9), Color(0xFFFFB7AB), Color(0xFFFFDEA9))
-                else listOf(Color(0xFF6DB9CA), Color(0xFFBBE3D6), Color(0xFFFFE8AE))
-            val far = if (meditation) Color(0xFF9985B2) else Color(0xFF78B1AA)
+            val sky = when {
+                night && meditation -> listOf(Color(0xFF25233E), Color(0xFF4E4366), Color(0xFF755A78))
+                night -> listOf(Color(0xFF172E35), Color(0xFF33525A), Color(0xFF5D7472))
+                meditation -> listOf(Color(0xFF958BC9), Color(0xFFFFB7AB), Color(0xFFFFDEA9))
+                else -> listOf(Color(0xFF6DB9CA), Color(0xFFBBE3D6), Color(0xFFFFE8AE))
+            }
+            val far = if (night) Color(0xFF4B6671) else if (meditation) Color(0xFF9985B2) else Color(0xFF78B1AA)
             val mid = if (meditation) Color(0xFF655F91) else Color(0xFF367976)
             val dark = if (meditation) Color(0xFF352F59) else Color(0xFF173F46)
-            val light = Color(0xFFFFF0BF)
+            val light = if (night) Color(0xFFE9E8FF) else Color(0xFFFFF0BF)
             fun polygon(color: Color, vararg points: Int) {
                 drawPath(Path().apply {
                     moveTo(points[0].toFloat(), points[1].toFloat())

@@ -1,0 +1,214 @@
+package com.mypomodoro.reminder
+
+import android.app.AppOpsManager
+import android.app.KeyguardManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.os.IBinder
+import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.mypomodoro.MainActivity
+import com.mypomodoro.R
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+class SocialReminder : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val usage by lazy { getSystemService(UsageStatsManager::class.java) }
+    private val windows by lazy { getSystemService(WindowManager::class.java) }
+    private var view: LinearLayout? = null
+    private var currentPackage: String? = null
+    private val cadence = ReminderCadence()
+    private var cursor = 0L
+    private var monitor: Job? = null
+    private var receiverRegistered = false
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = clearUsage()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == STOP || !hasUsageAccess(this) || !Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (monitor != null) return START_NOT_STICKY
+        startForeground(710, statusNotification())
+        _running.value = true
+        cursor = System.currentTimeMillis()
+        registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED)
+        receiverRegistered = true
+        monitor = scope.launch {
+            while (isActive && hasUsageAccess(this@SocialReminder) && Settings.canDrawOverlays(this@SocialReminder)) {
+                poll()
+                delay(1_000)
+            }
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun clearUsage() {
+        currentPackage = null
+        cadence.reset()
+        hidePrompt()
+    }
+
+    private suspend fun poll() {
+        val now = System.currentTimeMillis()
+        if (now < cursor || now - cursor > 10_000L ||
+            !getSystemService(PowerManager::class.java).isInteractive ||
+            getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+            cursor = now
+            clearUsage()
+            return
+        }
+        val from = cursor
+        cursor = now
+        val updates = withContext(Dispatchers.IO) {
+            runCatching {
+                val events = usage.queryEvents(from, now)
+                val event = UsageEvents.Event()
+                buildList {
+                    while (events.hasNextEvent()) {
+                        events.getNextEvent(event)
+                        add(event.eventType to event.packageName)
+                    }
+                }
+            }.getOrNull()
+        }
+        if (updates == null) {
+            clearUsage()
+            return
+        }
+        // The screen-off broadcast can arrive while reading usage events.
+        if (!getSystemService(PowerManager::class.java).isInteractive ||
+            getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+            clearUsage()
+            return
+        }
+        for ((type, pkg) in updates) {
+            if (type == UsageEvents.Event.ACTIVITY_RESUMED) {
+                currentPackage = pkg
+                if (pkg !in SOCIAL_APPS) {
+                    cadence.reset()
+                    hidePrompt()
+                }
+            }
+        }
+        val app = SOCIAL_APPS[currentPackage] ?: return
+        if (cadence.tick(SystemClock.elapsedRealtime())) showPrompt(app)
+    }
+
+    private fun statusNotification(): Notification {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Nhắc tập trung", NotificationManager.IMPORTANCE_LOW))
+        val stop = PendingIntent.getService(this, 0, Intent(this, SocialReminder::class.java).setAction(STOP),
+            PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Nhắc tập trung")
+            .setContentText("Facebook, TikTok và Instagram")
+            .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "Tắt", stop).build())
+            .build()
+    }
+
+    private fun showPrompt(app: String) {
+        hidePrompt()
+        fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(22), dp(24), dp(16))
+            background = GradientDrawable().apply {
+                setColor(0xFFE2EDE1.toInt())
+                cornerRadius = dp(24).toFloat()
+            }
+            addView(TextView(context).apply {
+                text = "$app  15 phút"
+                textSize = 15f
+                setTextColor(0xFF527361.toInt())
+            })
+            addView(TextView(context).apply {
+                text = "Đến lúc tập trung"
+                textSize = 24f
+                setTextColor(0xFF294437.toInt())
+                setPadding(0, dp(4), 0, dp(12))
+            })
+            addView(Button(context).apply {
+                text = "Tập trung"
+                isAllCaps = false
+                setOnClickListener {
+                    val open = Intent(context, MainActivity::class.java).setAction(MainActivity.OPEN_FOCUS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    // On recent Android versions the visible, authorized overlay allows this launch.
+                    runCatching { startActivity(open) }
+                    clearUsage()
+                }
+            })
+            addView(Button(context).apply {
+                text = "Bỏ qua"
+                isAllCaps = false
+                setOnClickListener { hidePrompt() }
+            })
+        }
+        val params = WindowManager.LayoutParams(
+            minOf(dp(360), (resources.displayMetrics.widthPixels - dp(32)).coerceAtLeast(dp(180))),
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.CENTER }
+        if (runCatching { windows.addView(panel, params) }.isSuccess) view = panel
+    }
+
+    private fun hidePrompt() {
+        view?.let { runCatching { windows.removeView(it) } }
+        view = null
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        if (receiverRegistered) unregisterReceiver(screen)
+        clearUsage()
+        _running.value = false
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val CHANNEL = "social_reminder"
+        private const val STOP = "com.mypomodoro.STOP_REMINDER"
+        private val _running = MutableStateFlow(false)
+        val running = _running.asStateFlow()
+        private val SOCIAL_APPS = mapOf(
+            "com.facebook.katana" to "Facebook", "com.facebook.lite" to "Facebook",
+            "com.zhiliaoapp.musically" to "TikTok", "com.ss.android.ugc.trill" to "TikTok",
+            "com.zhiliaoapp.musically.go" to "TikTok", "com.instagram.android" to "Instagram",
+            "com.instagram.lite" to "Instagram"
+        )
+
+        fun hasUsageAccess(context: Context): Boolean =
+            context.getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName
+            ) == AppOpsManager.MODE_ALLOWED
+    }
+}

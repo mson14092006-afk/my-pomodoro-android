@@ -13,10 +13,14 @@ import com.mypomodoro.PomodoroApp
 import com.mypomodoro.data.repository.FocusRepository
 import com.mypomodoro.domain.model.Session
 import com.mypomodoro.screenpinning.ScreenPinning
-import com.mypomodoro.domain.usecase.GOAL_MINUTES
+import com.mypomodoro.domain.usecase.DayProgress
+import com.mypomodoro.domain.usecase.completedStreak
+import com.mypomodoro.domain.usecase.level
+import com.mypomodoro.domain.usecase.rank
+import com.mypomodoro.domain.usecase.Rank
 import com.mypomodoro.domain.usecase.durations
 import com.mypomodoro.domain.usecase.meditationDurations
-import com.mypomodoro.domain.usecase.streak
+import com.mypomodoro.widget.ProgressWidget
 import com.mypomodoro.notifications.FocusNotifications
 import java.time.LocalDate
 import kotlinx.coroutines.*
@@ -26,6 +30,8 @@ import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
+
+data class Reward(val level: Int, val title: Rank?)
 
 class FocusTimer(private val context: Context, private val repository: FocusRepository) {
     private val mutex = Mutex()
@@ -39,6 +45,18 @@ class FocusTimer(private val context: Context, private val repository: FocusRepo
     private val boot get() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
     private val _notice = MutableStateFlow<String?>(null)
     val notice = _notice.asStateFlow()
+    private val _reward = MutableStateFlow<Reward?>(null)
+    val reward = _reward.asStateFlow()
+
+    fun clearReward() { _reward.value = null }
+
+    suspend fun resetProgress() = mutex.withLock {
+        if (session.first() == null) {
+            repository.resetProgress()
+            clearReward()
+            ProgressWidget.refresh(context)
+        }
+    }
     val session = repository.session
     val clock = MutableStateFlow(SystemClock.elapsedRealtime())
 
@@ -128,15 +146,22 @@ class FocusTimer(private val context: Context, private val repository: FocusRepo
     suspend fun dismiss(credit: Boolean) = mutex.withLock {
         val value = session.first() ?: return@withLock
         if (value.completedAt == null) return@withLock
-        if (credit && repository.credit(value)) {
-            val date = LocalDate.parse(requireNotNull(value.localDate))
-            val totals = repository.totals.first()
-            val after = totals.getOrDefault(date, 0)
-            if (after >= GOAL_MINUTES && after - value.minutes < GOAL_MINUTES) {
-                val today = LocalDate.now()
-                val before = totals + (date to after - value.minutes)
-                val chain = streak(totals, today)
-                notifications.goal(date.toString(), chain.takeIf { it > streak(before, today) } ?: 0)
+        if (credit) {
+            val before = repository.days.first()
+            if (repository.credit(value)) {
+                val after = repository.days.first()
+                val previousXp = before.values.sumOf(DayProgress::xp)
+                val xp = after.values.sumOf(DayProgress::xp)
+                if (level(xp) > level(previousXp)) {
+                    _reward.value = Reward(level(xp), rank(xp).takeIf { it != rank(previousXp) })
+                }
+                val date = LocalDate.parse(requireNotNull(value.localDate))
+                if (after[date]?.complete == true && before[date]?.complete != true) {
+                    val today = LocalDate.now()
+                    val chain = completedStreak(after, today)
+                    notifications.goal(date.toString(), chain.takeIf { it > completedStreak(before, today) } ?: 0)
+                }
+                ProgressWidget.refresh(context)
             }
         }
         if (value.usesScreenPinning) unpin?.invoke()

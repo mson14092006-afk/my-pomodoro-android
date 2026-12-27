@@ -25,9 +25,35 @@ fun remainingSeconds(deadline: Long, elapsed: Long): Int =
     ((deadline - elapsed).coerceAtLeast(0) + 999).div(1000).toInt()
 
 val meditationDurations = listOf(5, 10, 15, 30, 60)
-fun sessionXp(minutes: Int, meditation: Boolean) = minutes * if (meditation) 2 else 1
 
-const val XP_PER_LEVEL = 100
+const val MEDITATION_GOAL = 5
+
+data class DayProgress(val focus: Int = 0, val meditation: Int = 0) {
+    val complete get() = focus >= GOAL_MINUTES || meditation >= MEDITATION_GOAL
+    val xp get() = (if (focus >= GOAL_MINUTES) 20 else 0) + (if (meditation >= MEDITATION_GOAL) 40 else 0)
+
+    fun add(minutes: Int, isMeditation: Boolean) =
+        if (isMeditation) copy(meditation = meditation + minutes) else copy(focus = focus + minutes)
+}
+
+fun completedStreak(days: Map<LocalDate, DayProgress>, today: LocalDate): Int {
+    var date = if (days[today]?.complete == true) today else today.minusDays(1)
+    var count = 0
+    while (days[date]?.complete == true) {
+        count++
+        date = date.minusDays(1)
+    }
+    return count
+}
+
+fun levelThreshold(level: Int): Int {
+    val steps = level - 1
+    val ramp = steps.coerceAtMost(6)
+    return 120 * ramp + 20 * ramp * (ramp - 1) + (steps - ramp) * 360
+}
+
+fun dayMinutes(minutes: Int) = if (minutes < 60) "$minutes phút" else "${minutes / 60} giờ ${minutes % 60} phút"
+
 
 enum class Rank(val title: String) {
     TAN_THU("Tân Thủ"),
@@ -51,9 +77,14 @@ enum class Rank(val title: String) {
     THIEN_THANH("Thiền Thánh"),
     HUYEN_THOAI("Huyền Thoại");
 
-    // Rank n unlocks at level n². The gap grows by two levels per promotion.
-    val minLevel = (ordinal + 1) * (ordinal + 1)
-    val requiredXp = (minLevel - 1) * XP_PER_LEVEL
+    val minLevel = when (ordinal) {
+        0 -> 1
+        1 -> 4
+        2 -> 9
+        3 -> 16
+        else -> 25 + (ordinal - 4) * 5
+    }
+    val requiredXp = levelThreshold(minLevel)
     val next get() = entries.getOrNull(ordinal + 1)
 
     fun progress(xp: Int): Float {
@@ -62,5 +93,8 @@ enum class Rank(val title: String) {
     }
 }
 
-fun level(xp: Int) = 1 + xp / XP_PER_LEVEL
+fun level(xp: Int): Int {
+    if (xp >= levelThreshold(7)) return 7 + (xp - levelThreshold(7)) / 360
+    return (1..6).last { xp >= levelThreshold(it) }
+}
 fun rank(xp: Int) = Rank.entries.last { it.requiredXp <= xp }

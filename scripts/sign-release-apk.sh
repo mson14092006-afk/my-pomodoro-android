@@ -33,6 +33,9 @@ allowed=$(printf '%s\n' \
     android.permission.FOREGROUND_SERVICE \
     android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK \
     android.permission.WAKE_LOCK \
+    android.permission.PACKAGE_USAGE_STATS \
+    android.permission.SYSTEM_ALERT_WINDOW \
+    android.permission.FOREGROUND_SERVICE_SPECIAL_USE \
     com.mypomodoro.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)
 requested=$(sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" <<< "$permissions" | sort -u)
 if [[ -n "$(comm -23 <(sort -u <<< "$requested") <(sort -u <<< "$allowed"))" ]]; then

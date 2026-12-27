@@ -9,7 +9,7 @@ import com.mypomodoro.domain.model.Session
 import com.mypomodoro.domain.usecase.selectedDuration
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
-import com.mypomodoro.domain.usecase.sessionXp
+import com.mypomodoro.domain.usecase.DayProgress
 
 private val Context.preferences by preferencesDataStore("focus")
 
@@ -35,13 +35,15 @@ class FocusRepository(context: Context) {
                 values[end], values[date], values[screenPinning] ?: false, values[meditation] ?: false)
         }
     }
-    val xp = dao.totals().map { rows ->
-        rows.sumOf {
-            sessionXp((it.seconds - it.meditationSeconds) / 60, false) +
-                sessionXp(it.meditationSeconds / 60, true)
+    val days = dao.totals().map { rows ->
+        rows.associate {
+            LocalDate.parse(it.localDate) to DayProgress(
+                (it.seconds - it.meditationSeconds) / 60, it.meditationSeconds / 60
+            )
         }
     }
-    val totals = dao.totals().map { rows -> rows.associate { LocalDate.parse(it.localDate) to it.seconds / 60 } }
+
+    suspend fun resetProgress() = dao.resetProgress()
 
     suspend fun choose(value: Int) { preferences.edit { it[selected] = value } }
 

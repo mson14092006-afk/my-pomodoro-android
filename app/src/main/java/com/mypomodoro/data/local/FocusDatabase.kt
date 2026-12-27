@@ -22,6 +22,9 @@ interface FocusDao {
 
     @Query("SELECT localDate, SUM(durationSeconds) AS seconds, SUM(CASE WHEN meditation THEN durationSeconds ELSE 0 END) AS meditationSeconds FROM FocusSession GROUP BY localDate")
     fun totals(): Flow<List<DailyTotal>>
+
+    @Query("DELETE FROM FocusSession")
+    suspend fun resetProgress()
 }
 
 @Database(entities = [FocusSession::class], version = 2)

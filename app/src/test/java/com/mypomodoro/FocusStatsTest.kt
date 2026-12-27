@@ -49,38 +49,44 @@ class FocusStatsTest {
         assertEquals(0, remainingSeconds(deadline, deadline + 10_000))
     }
 
-    @Test fun meditationBonusDoesNotDoubleStreakMinutes() {
-        assertEquals(listOf(5, 10, 15, 30, 60), meditationDurations)
-        assertEquals(90, sessionXp(30, false) + sessionXp(30, true))
-        assertEquals(0, streak(mapOf(day to 30), day))
-        assertEquals(1, streak(mapOf(day to 60), day))
+    @Test fun dailyGoalsAreIndependentAndOnlyCreditOnce() {
+        assertEquals(0, DayProgress(59, 4).xp)
+        assertEquals(20, DayProgress(60, 0).xp)
+        assertEquals(40, DayProgress(0, 5).xp)
+        assertEquals(60, DayProgress(180, 60).xp)
+        assertEquals(2, completedStreak(mapOf(day.minusDays(1) to DayProgress(60), day to DayProgress(0, 5)), day))
     }
 
     @Test fun levelAndRankThresholds() {
-        assertEquals(1, level(99))
-        assertEquals(2, level(100))
-        assertEquals(
-            listOf(0, 300, 800, 1500, 2400, 3500, 4800, 6300, 8000, 9900,
-                12000, 14300, 16800, 19500, 22400, 25500, 28800, 32300, 36000, 39900),
-            Rank.entries.map { it.requiredXp }
-        )
+        assertEquals(1, level(119))
+        assertEquals(2, level(120))
+        assertEquals(3, level(479))
+        assertEquals(4, level(480))
+        assertEquals(Rank.TAN_THU, rank(479))
+        assertEquals(Rank.TAP_SU, rank(480))
         Rank.entries.zipWithNext().forEach { (previous, next) ->
             assertEquals(previous, rank(next.requiredXp - 1))
             assertEquals(next, rank(next.requiredXp))
         }
-        assertEquals(Rank.HUYEN_THOAI, rank(40000))
+        assertEquals(Rank.HUYEN_THOAI, rank(Rank.HUYEN_THOAI.requiredXp))
     }
 
-    @Test fun existingXpKeepsLevelAndUsesNewRank() {
-        assertEquals(100, level(9900))
-        assertEquals(Rank.HO_PHAP, rank(9900))
-        assertEquals(Rank.THIEN_SU, rank(16800))
+    @Test fun reminderRepeatsUnlessTheCurrentRunEnds() {
+        val cadence = com.mypomodoro.reminder.ReminderCadence(intervalMillis = 900)
+        assertEquals(false, cadence.tick(0))
+        assertEquals(false, cadence.tick(899))
+        assertEquals(true, cadence.tick(900))
+        assertEquals(true, cadence.tick(1800))
+        cadence.reset()
+        assertEquals(false, cadence.tick(1801))
+        assertEquals(false, cadence.tick(2700))
+        assertEquals(true, cadence.tick(2701))
     }
 
     @Test fun progressResetsOnlyWhenPromotedAndStaysFullAtTop() {
-        assertEquals(0.5f, rank(150).progress(150), 0.001f)
-        assertEquals(0f, rank(300).progress(300), 0.001f)
-        assertEquals(0.6f, rank(600).progress(600), 0.001f)
-        assertEquals(1f, rank(39900).progress(39900), 0.001f)
+        assertEquals(0.5f, rank(240).progress(240), 0.001f)
+        assertEquals(0f, rank(480).progress(480), 0.001f)
+        val top = Rank.HUYEN_THOAI.requiredXp
+        assertEquals(1f, rank(top).progress(top), 0.001f)
     }
 }

@@ -1,24 +1,38 @@
 package com.mypomodoro.ui.theme
 
-import androidx.compose.material3.*
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-val Mist = Color(0xFFEFF5EF)
-val Sage = Color(0xFF779D83)
-val Ink = Color(0xFF334B40)
-val Leaf = Color(0xFF527361)
-val Pale = Color(0xFFDFE9DE)
-val Track = Color(0xFFD3E2D5)
-val DayGreen = Color(0xFFA2C6A8)
-
 @Composable
 fun FocusTheme(zen: Boolean = false, content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = if (zen) Color(0xFF594881) else Ink, onPrimary = Color.White, background = if (zen) Color(0xFFFFF6F2) else Mist, onBackground = Ink,
-            surface = Mist, onSurface = Ink, secondaryContainer = if (zen) Color(0xFFECE2F6) else Pale, onSecondaryContainer = Ink,
-        ),
-        content = content,
-    )
+    val ink = Color(0xFF334B40)
+    val mist = Color(0xFFEFF5EF)
+    val colors = if (isSystemInDarkTheme()) {
+        darkColorScheme(
+            primary = if (zen) Color(0xFFD8C4F4) else Color(0xFFB2D9B9),
+            onPrimary = if (zen) Color(0xFF33244B) else Color(0xFF173428),
+            background = if (zen) Color(0xFF17141F) else Color(0xFF111B16),
+            surface = if (zen) Color(0xFF211B2C) else Color(0xFF1B2921),
+            onBackground = Color(0xFFE4EFE2), onSurface = Color(0xFFE4EFE2),
+            onSurfaceVariant = Color(0xFFB5C7B9),
+            secondaryContainer = if (zen) Color(0xFF38304E) else Color(0xFF2A4134),
+            onSecondaryContainer = Color(0xFFE4EFE2),
+            surfaceVariant = Color(0xFF303D35),
+        )
+    } else {
+        lightColorScheme(
+            primary = if (zen) Color(0xFF594881) else ink,
+            onPrimary = Color.White,
+            background = if (zen) Color(0xFFFFF6F2) else mist,
+            surface = if (zen) Color(0xFFFFF6F2) else mist,
+            onBackground = ink, onSurface = ink, onSurfaceVariant = Color(0xFF527361),
+            secondaryContainer = if (zen) Color(0xFFECE2F6) else Color(0xFFDFE9DE),
+            onSecondaryContainer = ink, surfaceVariant = Color(0xFFD3E2D5),
+        )
+    }
+    MaterialTheme(colorScheme = colors, content = content)
 }

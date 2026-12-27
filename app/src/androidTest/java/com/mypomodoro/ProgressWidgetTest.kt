@@ -1,7 +1,6 @@
 package com.mypomodoro
 
 import android.content.Context
-import android.util.SizeF
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
@@ -19,11 +18,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 class ProgressWidgetTest {
     @Test
-    fun launcherCanInflateBothSizesAndBindNavigation() {
+    fun launcherCanInflateAllSizesAndKeepTodayClearOfButtons() {
         var result: Result<Unit>? = null
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             result = runCatching { verifyLayouts() }
@@ -33,9 +33,9 @@ class ProgressWidgetTest {
 
     private fun verifyLayouts() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val today = LocalDate.of(2026, 12, 28)
+        val today = LocalDate.of(2026, 12, 27)
         val layouts = ProgressWidget.layouts(context, mapOf(today to DayProgress(meditation = 5)), today)
-        assertEquals(2, layouts.size)
+        assertEquals(3, layouts.size)
 
         layouts.forEach { (size, widget) ->
             val root = widget.apply(context, FrameLayout(context)) as ViewGroup
@@ -50,15 +50,30 @@ class ProgressWidgetTest {
             listOf(android.R.id.background, R.id.widget_summary, R.id.widget_focus, R.id.widget_meditation).forEach { id ->
                 val view = root.findViewById<View>(id)
                 assertTrue(view.hasOnClickListeners())
-                val bounds = Rect(0, 0, view.width, view.height)
-                if (view !== root) root.offsetDescendantRectToMyCoords(view, bounds)
+                val bounds = boundsIn(root, view)
+                assertTrue("View $id has no visible area in $size", !bounds.isEmpty)
                 assertTrue("View $id clipped in $size: $bounds", Rect(0, 0, width, height).contains(bounds))
             }
+            root.findViewById<View>(R.id.widget_week_days)?.let { week ->
+                val sunday = root.findViewById<View>(R.id.day7)
+                val flame = root.findViewById<ImageView>(R.id.flame7)
+                val todayBounds = boundsIn(root, sunday)
+                val buttonBounds = boundsIn(root, root.findViewById(R.id.widget_meditation))
+                assertTrue(week.hasOnClickListeners())
+                assertNotNull(sunday.background)
+                assertNotNull(flame.drawable)
+                assertTrue(boundsIn(root, week).contains(todayBounds))
+                assertTrue(todayBounds.contains(boundsIn(root, root.findViewById(R.id.label7))))
+                assertTrue(todayBounds.contains(boundsIn(root, flame)))
+                assertTrue("Sunday touches the meditation button in $size",
+                    buttonBounds.top - todayBounds.bottom >= (7 * density).roundToInt())
+            }
         }
+    }
 
-        val week = layouts.getValue(SizeF(244f, 108f)).apply(context, FrameLayout(context))
-        assertNotNull(week.findViewById<ImageView>(R.id.flame1).drawable)
-        assertNotNull(week.findViewById<View>(R.id.day1).background)
-        assertTrue(week.findViewById<View>(R.id.widget_week_days).hasOnClickListeners())
+    private fun boundsIn(root: ViewGroup, view: View): Rect {
+        val bounds = Rect(0, 0, view.width, view.height)
+        if (view !== root) root.offsetDescendantRectToMyCoords(view, bounds)
+        return bounds
     }
 }

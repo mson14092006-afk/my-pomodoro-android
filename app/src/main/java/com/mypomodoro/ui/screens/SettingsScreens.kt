@@ -79,7 +79,13 @@ internal fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { widgetHelp = false },
             title = { Text("Thêm widget") },
-            text = { Text("Nhấn giữ chỗ trống trên màn hình chính (hoặc chụm hai ngón tay), chọn Widget → My Pomodoro → Chuỗi tập trung. Nhấn giữ widget và kéo ra màn hình chính.") },
+            text = {
+                Text(
+                    "Nhấn giữ chỗ trống trên màn hình chính (hoặc chụm hai ngón tay), rồi chọn " +
+                        "Widget → My Pomodoro → Chuỗi tập trung. Kéo widget ra màn hình chính.\n\n" +
+                        "Để tăng chiều cao, nhấn giữ widget rồi kéo tay nắm trên hoặc dưới.",
+                )
+            },
             confirmButton = { TextButton(onClick = { widgetHelp = false }) { Text("Đóng") } },
         )
     }

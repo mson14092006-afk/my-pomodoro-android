@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.util.SizeF
+import android.util.TypedValue
 import android.widget.RemoteViews
 import com.mypomodoro.MainActivity
 import com.mypomodoro.PomodoroApp
@@ -105,7 +106,18 @@ class ProgressWidget : AppWidgetProvider() {
                     setContentDescription(cell.card, "$label ${date.dayOfMonth}, $state${if (date == today) ", hôm nay" else ""}")
                 }
             }
-            return mapOf(SizeF(110f, 84f) to card(R.layout.widget_small), SizeF(244f, 108f) to wide)
+            val tall = RemoteViews(wide).apply {
+                setViewLayoutHeight(R.id.widget_level, 19f, TypedValue.COMPLEX_UNIT_DIP)
+                setViewLayoutHeight(R.id.widget_streak, 29f, TypedValue.COMPLEX_UNIT_DIP)
+                setViewLayoutHeight(R.id.widget_week_days, 43f, TypedValue.COMPLEX_UNIT_DIP)
+                setViewLayoutHeight(R.id.widget_focus, 33f, TypedValue.COMPLEX_UNIT_DIP)
+                setViewLayoutHeight(R.id.widget_meditation, 33f, TypedValue.COMPLEX_UNIT_DIP)
+            }
+            return mapOf(
+                SizeF(110f, 84f) to card(R.layout.widget_small),
+                SizeF(244f, 108f) to wide,
+                SizeF(244f, 144f) to tall,
+            )
         }
     }
 }

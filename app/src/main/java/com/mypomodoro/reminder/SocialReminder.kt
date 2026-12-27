@@ -29,6 +29,7 @@ import android.widget.TextView
 import com.mypomodoro.MainActivity
 import com.mypomodoro.PomodoroApp
 import com.mypomodoro.settings.ReminderOptions
+import com.mypomodoro.settings.ReminderPermissions
 import com.mypomodoro.R
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class SocialReminder : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val usage by lazy { getSystemService(UsageStatsManager::class.java) }
+    private val notifications by lazy { getSystemService(NotificationManager::class.java) }
     private val windows by lazy { getSystemService(WindowManager::class.java) }
     private var view: LinearLayout? = null
     private var currentPackage: String? = null
@@ -58,7 +60,7 @@ class SocialReminder : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) settings.reminderEnabled = false
-        if (!settings.reminderEnabled || !hasUsageAccess(this) || !Settings.canDrawOverlays(this)) {
+        if (!settings.reminderEnabled || !permissions(this).granted) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -70,7 +72,8 @@ class SocialReminder : Service() {
         registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED)
         receiverRegistered = true
         monitor = scope.launch {
-            while (isActive && hasUsageAccess(this@SocialReminder) && Settings.canDrawOverlays(this@SocialReminder)) {
+            while (isActive && permissions(this@SocialReminder).granted) {
+                if (!Settings.canDrawOverlays(this@SocialReminder)) hidePrompt()
                 poll()
                 delay(1_000)
             }
@@ -137,7 +140,10 @@ class SocialReminder : Service() {
             }
         }
         val app = options.appFor(currentPackage) ?: return
-        if (cadence.tick(SystemClock.elapsedRealtime())) showPrompt(app.label, options.minutes)
+        if (cadence.tick(SystemClock.elapsedRealtime())) {
+            val shown = Settings.canDrawOverlays(this) && showPrompt(app.label, options.minutes)
+            if (!shown && canNotify(this)) showNotification(app.label, options.minutes)
+        }
     }
 
     private fun statusNotification(): Notification {
@@ -154,7 +160,23 @@ class SocialReminder : Service() {
             .build()
     }
 
-    private fun showPrompt(app: String, minutes: Int) {
+    private fun showNotification(app: String, minutes: Int) {
+        notifications.createNotificationChannel(NotificationChannel(PROMPT_CHANNEL, "Lời nhắc mạng xã hội", NotificationManager.IMPORTANCE_HIGH))
+        val open = PendingIntent.getActivity(this, 710,
+            Intent(this, MainActivity::class.java).setAction(MainActivity.OPEN_FOCUS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val prompt = Notification.Builder(this, PROMPT_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Đến lúc tập trung")
+            .setContentText("$app  $minutes phút")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        runCatching { notifications.notify(PROMPT_ID, prompt) }
+    }
+
+    private fun showPrompt(app: String, minutes: Int): Boolean {
         hidePrompt()
         val systemDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val dark = settings.appearance.value.isDark(systemDark)
@@ -200,7 +222,9 @@ class SocialReminder : Service() {
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.CENTER }
-        if (runCatching { windows.addView(panel, params) }.isSuccess) view = panel
+        if (runCatching { windows.addView(panel, params) }.isFailure) return false
+        view = panel
+        return true
     }
 
     private fun hidePrompt() {
@@ -212,17 +236,44 @@ class SocialReminder : Service() {
         scope.cancel()
         if (receiverRegistered) unregisterReceiver(screen)
         clearUsage()
+        notifications.cancel(PROMPT_ID)
         _running.value = false
         super.onDestroy()
     }
 
     companion object {
         private const val CHANNEL = "social_reminder"
+        private const val PROMPT_CHANNEL = "social_reminder_alerts"
+        private const val PROMPT_ID = 711
         private const val STOP = "com.mypomodoro.STOP_REMINDER"
         private val _running = MutableStateFlow(false)
         val running = _running.asStateFlow()
 
-        fun hasUsageAccess(context: Context): Boolean =
+        fun permissions(context: Context) = ReminderPermissions(
+            usage = hasUsageAccess(context),
+            overlay = Settings.canDrawOverlays(context),
+            notifications = canNotify(context),
+        )
+
+        fun notificationSettingsIntent(context: Context): Intent {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val channelExists = manager.getNotificationChannel(PROMPT_CHANNEL) != null
+            return if (channelExists && manager.areNotificationsEnabled()) {
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, PROMPT_CHANNEL)
+            } else {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+        }
+
+        private fun canNotify(context: Context): Boolean =
+            context.getSystemService(NotificationManager::class.java).let { manager ->
+                manager.areNotificationsEnabled() &&
+                    manager.getNotificationChannel(PROMPT_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+            }
+
+        private fun hasUsageAccess(context: Context): Boolean =
             context.getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(
                 AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName
             ) == AppOpsManager.MODE_ALLOWED

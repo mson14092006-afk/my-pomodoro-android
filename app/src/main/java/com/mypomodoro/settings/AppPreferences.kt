@@ -29,8 +29,12 @@ data class ReminderOptions(
     fun appFor(packageName: String?): SocialApp? = apps.firstOrNull { packageName in it.packages }
 }
 
-data class ReminderPermissions(val usage: Boolean = false, val overlay: Boolean = false) {
-    val granted get() = usage && overlay
+data class ReminderPermissions(
+    val usage: Boolean = false,
+    val overlay: Boolean = false,
+    val notifications: Boolean = false,
+) {
+    val granted get() = usage && (overlay || notifications)
 }
 
 class AppPreferences(context: Context) {

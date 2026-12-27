@@ -79,9 +79,8 @@
             android:layout_weight="1" android:background="@drawable/widget_focus_button"
             android:text="Tập trung" android:textColor="@color/widget_ink" android:gravity="center"
             android:textSize="12sp" android:textStyle="bold" android:singleLine="true"/>
-        <Space android:layout_width="4dp" android:layout_height="1dp"/>
         <TextView android:id="@+id/widget_meditation" android:layout_width="0dp" android:layout_height="32dp"
-            android:layout_weight="1" android:background="@drawable/widget_meditation_button"
+            android:layout_weight="1" android:layout_marginStart="4dp" android:background="@drawable/widget_meditation_button"
             android:text="Thiền" android:textColor="@color/widget_ink" android:gravity="center"
             android:textSize="12sp" android:textStyle="bold" android:singleLine="true"/>
     </LinearLayout>

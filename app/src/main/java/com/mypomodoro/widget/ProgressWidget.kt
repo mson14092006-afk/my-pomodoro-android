@@ -33,8 +33,9 @@ class ProgressWidget : AppWidgetProvider() {
     }
 
     companion object {
+        private const val REFRESH = "com.mypomodoro.REFRESH_WIDGET"
         private val refreshActions = setOf(
-            AppWidgetManager.ACTION_APPWIDGET_UPDATE, AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED,
+            REFRESH, AppWidgetManager.ACTION_APPWIDGET_UPDATE, AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED,
             Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_MY_PACKAGE_REPLACED
         )
@@ -52,7 +53,7 @@ class ProgressWidget : AppWidgetProvider() {
 
         fun refresh(context: Context) {
             context.sendBroadcast(Intent(context, ProgressWidget::class.java)
-                .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE))
+                .setAction(REFRESH))
         }
 
         private suspend fun render(context: Context) {
@@ -60,7 +61,14 @@ class ProgressWidget : AppWidgetProvider() {
             val ids = manager.getAppWidgetIds(android.content.ComponentName(context, ProgressWidget::class.java))
             if (ids.isEmpty()) return
             val days = (context as PomodoroApp).repository.days.first()
-            val today = LocalDate.now()
+            manager.updateAppWidget(ids, RemoteViews(layouts(context, days, LocalDate.now())))
+        }
+
+        internal fun layouts(
+            context: Context,
+            days: Map<LocalDate, DayProgress>,
+            today: LocalDate,
+        ): Map<SizeF, RemoteViews> {
             val monday = today.minusDays(today.dayOfWeek.value - 1L)
             val xp = days.values.sumOf(DayProgress::xp)
             val streak = "${completedStreak(days, today)} ngày"
@@ -69,13 +77,14 @@ class ProgressWidget : AppWidgetProvider() {
 
             fun open(action: String) = PendingIntent.getActivity(context, 19,
                 Intent(context, MainActivity::class.java).setAction(action)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
             val openStreak = open(MainActivity.OPEN_STREAK)
             val openFocus = open(MainActivity.OPEN_FOCUS)
             val openMeditation = open(MainActivity.OPEN_MEDITATION)
             fun card(layout: Int) = RemoteViews(context.packageName, layout).apply {
+                setOnClickPendingIntent(R.id.widget_card, openStreak)
                 setOnClickPendingIntent(R.id.widget_summary, openStreak)
                 setOnClickPendingIntent(R.id.widget_focus, openFocus)
                 setOnClickPendingIntent(R.id.widget_meditation, openMeditation)
@@ -91,15 +100,12 @@ class ProgressWidget : AppWidgetProvider() {
                     val label = if (index == 6) "CN" else "T${index + 2}"
                     setTextViewText(cell.label, label)
                     setImageViewResource(cell.flame, if (done) R.drawable.widget_flame_lit else R.drawable.widget_flame_idle)
-                    if (date == today) setInt(cell.card, "setBackgroundResource", R.drawable.widget_today)
+                    setInt(cell.card, "setBackgroundResource", if (date == today) R.drawable.widget_today else 0)
                     val state = if (done) "đã hoàn thành" else "chưa hoàn thành"
                     setContentDescription(cell.card, "$label ${date.dayOfMonth}, $state${if (date == today) ", hôm nay" else ""}")
                 }
             }
-            manager.updateAppWidget(ids, RemoteViews(mapOf(
-                SizeF(110f, 84f) to card(R.layout.widget_small),
-                SizeF(244f, 116f) to wide
-            )))
+            return mapOf(SizeF(110f, 84f) to card(R.layout.widget_small), SizeF(244f, 116f) to wide)
         }
     }
 }

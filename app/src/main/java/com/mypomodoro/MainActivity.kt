@@ -11,11 +11,11 @@ import com.mypomodoro.settings.ReminderPermissions
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.net.Uri
 import com.mypomodoro.reminder.SocialReminder
 import com.mypomodoro.widget.ProgressWidget
 import android.os.SystemClock
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -45,8 +45,12 @@ class MainActivity : ComponentActivity() {
     private val model by viewModels<FocusViewModel>()
     private val requesting = mutableStateOf(false)
     private val showSettings = mutableStateOf(false)
+    private var enableReminderWhenReady = false
     private var pendingMeditation = false
     private var pendingMinutes: Int? = null
+    private val requestReminderNotification = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        refreshReminderPermissions()
+    }
     private val requestNotification = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         val minutes = pendingMinutes
         pendingMinutes = null
@@ -55,6 +59,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableReminderWhenReady = savedInstanceState?.getBoolean("enable_reminder_when_ready") ?: false
         pendingMinutes = savedInstanceState?.getInt("pending_minutes")?.takeIf { it > 0 }
         pendingMeditation = savedInstanceState?.getBoolean("meditation") ?: false
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0))
@@ -73,11 +78,12 @@ class MainActivity : ComponentActivity() {
                 { showSettings.value = false },
                 { showSettings.value = false; startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
                 destination.value, { destination.value = null }, reminderPermissions.value,
-                ::grantUsage, ::grantOverlay, ::toggleReminder, ::pinWidget, appearance, dark)
+                ::grantUsage, ::grantOverlay, ::grantReminderNotification, ::toggleReminder, ::pinWidget, appearance, dark)
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("enable_reminder_when_ready", enableReminderWhenReady)
         outState.putBoolean("meditation", pendingMeditation)
         pendingMinutes?.let { outState.putInt("pending_minutes", it) }
         super.onSaveInstanceState(outState)
@@ -97,12 +103,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun grantUsage() {
-        startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+    private fun grantUsage() = openSystemSettings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+
+    private fun grantOverlay() = openSystemSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+
+    private fun grantReminderNotification() {
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        val prefs = getPreferences(MODE_PRIVATE)
+        if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED &&
+            (!prefs.getBoolean("asked_reminder_notification", false) || shouldShowRequestPermissionRationale(permission))) {
+            prefs.edit().putBoolean("asked_reminder_notification", true).apply()
+            requestReminderNotification.launch(permission)
+        } else {
+            openSystemSettings(SocialReminder.notificationSettingsIntent(this))
+        }
     }
 
-    private fun grantOverlay() {
-        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+    private fun openSystemSettings(intent: Intent) {
+        if (runCatching { startActivity(intent) }.isFailure) {
+            Toast.makeText(this, "Mở Cài đặt Android và tìm My Pomodoro để cấp quyền.", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun pinWidget(): Boolean {
@@ -115,7 +135,13 @@ class MainActivity : ComponentActivity() {
 
     private fun toggleReminder(enabled: Boolean): Boolean {
         val service = Intent(this, SocialReminder::class.java)
-        if (enabled && (!reminderPermissions.value.granted || model.settings.reminder.value.apps.isEmpty())) return false
+        if (enabled && model.settings.reminder.value.apps.isEmpty()) return false
+        if (enabled && !reminderPermissions.value.granted) {
+            enableReminderWhenReady = true
+            if (!reminderPermissions.value.usage) grantUsage() else grantOverlay()
+            return true
+        }
+        enableReminderWhenReady = false
         model.settings.reminderEnabled = enabled
         return runCatching {
             if (enabled) startForegroundService(service) else stopService(service)
@@ -125,11 +151,17 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         model.timer.requestRefresh()
-        reminderPermissions.value = ReminderPermissions(SocialReminder.hasUsageAccess(this), Settings.canDrawOverlays(this))
-        if (model.settings.reminderEnabled && !SocialReminder.running.value && reminderPermissions.value.granted) {
-            toggleReminder(true)
-        }
+        refreshReminderPermissions()
         ProgressWidget.refresh(this)
+    }
+
+    private fun refreshReminderPermissions() {
+        reminderPermissions.value = SocialReminder.permissions(this)
+        val wantsReminder = enableReminderWhenReady || model.settings.reminderEnabled
+        if (wantsReminder && !SocialReminder.running.value && reminderPermissions.value.granted &&
+            model.settings.reminder.value.apps.isNotEmpty()) {
+            if (!toggleReminder(true)) Toast.makeText(this, "Chưa bật được lời nhắc. Vui lòng thử lại.", Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onDestroy() {

@@ -110,6 +110,7 @@ internal fun SocialSettingsScreen(
     setApp: (SocialApp, Boolean) -> Unit,
     grantUsage: () -> Unit,
     grantOverlay: () -> Unit,
+    grantReminderNotification: () -> Unit,
     back: () -> Unit,
 ) {
     var error by remember { mutableStateOf(false) }
@@ -118,11 +119,19 @@ internal fun SocialSettingsScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         NavigationTop("Nhắc mạng xã hội", back)
-        SwitchRow("Bật nhắc", running, running || (permissions.granted && options.apps.isNotEmpty())) {
+        SwitchRow("Bật nhắc", running, running || options.apps.isNotEmpty()) {
             error = !toggleReminder(it)
         }
-        if (!permissions.usage) SettingsAction("›", "Cho phép xem thời gian dùng", action = grantUsage)
-        if (!permissions.overlay) SettingsAction("›", "Cho phép hiện lời nhắc", action = grantOverlay)
+        if (!permissions.usage || !permissions.overlay) {
+            Text("Trong cài đặt Android, chọn My Pomodoro rồi bật quyền.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!permissions.usage) SettingsAction("1", "Quyền truy cập sử dụng", action = grantUsage)
+        if (!permissions.overlay) {
+            SettingsAction("2", "Hiển thị trên ứng dụng khác", action = grantOverlay)
+            if (!permissions.notifications) {
+                TextButton(onClick = grantReminderNotification) { Text("Dùng thông báo thay thế") }
+            }
+        }
         if (error) Text("Chưa bật được lời nhắc", color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(4.dp))
         Text("Nhắc sau", fontWeight = FontWeight.Bold)
@@ -140,7 +149,11 @@ internal fun SocialSettingsScreen(
             }
         }
         Text(
-            if (options.apps.isEmpty()) "Chọn ít nhất một ứng dụng" else "Bỏ qua sẽ nhắc lại",
+            when {
+                options.apps.isEmpty() -> "Chọn ít nhất một ứng dụng"
+                running && !permissions.overlay -> "Đang nhắc bằng thông báo"
+                else -> "Bỏ qua sẽ nhắc lại"
+            },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp),
         )

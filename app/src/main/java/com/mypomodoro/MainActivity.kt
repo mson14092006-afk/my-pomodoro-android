@@ -48,6 +48,12 @@ class MainActivity : ComponentActivity() {
     private var enableReminderWhenReady = false
     private var pendingMeditation = false
     private var pendingMinutes: Int? = null
+    private val requestReminderUsage = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        refreshReminderPermissions()
+        if (enableReminderWhenReady && reminderPermissions.value.usage && !reminderPermissions.value.notifications) {
+            grantReminderNotification()
+        }
+    }
     private val requestReminderNotification = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         refreshReminderPermissions()
     }
@@ -78,7 +84,7 @@ class MainActivity : ComponentActivity() {
                 { showSettings.value = false },
                 { showSettings.value = false; startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) },
                 destination.value, { destination.value = null }, reminderPermissions.value,
-                ::grantUsage, ::grantOverlay, ::grantReminderNotification, ::toggleReminder, ::pinWidget, appearance, dark)
+                ::grantUsage, ::grantReminderNotification, ::toggleReminder, ::pinWidget, appearance, dark)
         }
     }
 
@@ -103,9 +109,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun grantUsage() = openSystemSettings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-
-    private fun grantOverlay() = openSystemSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+    private fun grantUsage() {
+        val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+        if (runCatching { requestReminderUsage.launch(intent) }.isFailure) openSystemSettings(intent)
+    }
 
     private fun grantReminderNotification() {
         val permission = Manifest.permission.POST_NOTIFICATIONS
@@ -138,7 +145,7 @@ class MainActivity : ComponentActivity() {
         if (enabled && model.settings.reminder.value.apps.isEmpty()) return false
         if (enabled && !reminderPermissions.value.granted) {
             enableReminderWhenReady = true
-            if (!reminderPermissions.value.usage) grantUsage() else grantOverlay()
+            if (!reminderPermissions.value.usage) grantUsage() else grantReminderNotification()
             return true
         }
         enableReminderWhenReady = false

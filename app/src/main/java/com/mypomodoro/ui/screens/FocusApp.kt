@@ -55,7 +55,6 @@ fun FocusApp(
     destinationHandled: () -> Unit,
     reminderPermissions: ReminderPermissions,
     grantUsage: () -> Unit,
-    grantOverlay: () -> Unit,
     grantReminderNotification: () -> Unit,
     toggleReminder: (Boolean) -> Boolean,
     pinWidget: () -> Boolean,
@@ -121,7 +120,7 @@ fun FocusApp(
                             FocusScreen.SOCIAL -> SocialSettingsScreen(
                                 reminderOptions, reminderRunning, reminderPermissions, toggleReminder,
                                 model.settings::setReminderMinutes, model.settings::setReminderApps,
-                                grantUsage, grantOverlay, grantReminderNotification, goBack,
+                                grantUsage, grantReminderNotification, goBack,
                             )
                             FocusScreen.TITLES -> TitlesScreen(xp, goBack)
                             else -> Unit

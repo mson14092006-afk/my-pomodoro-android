@@ -1,8 +1,0 @@
-<resources>
-    <color name="widget_surface">#17251E</color>
-    <color name="widget_ink">#DAE8D8</color>
-    <color name="widget_focus_surface">#30493B</color>
-    <color name="widget_meditation_surface">#3D3451</color>
-    <color name="widget_flame_muted">#658373</color>
-    <color name="widget_today_outline">#8AAB94</color>
-</resources>

@@ -45,6 +45,7 @@ class ProgressWidgetTest {
             root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
             root.layout(0, 0, width, height)
+            assertEquals("Cấp 1 Tân Thủ", root.findViewById<TextView>(R.id.widget_level).text.toString())
             assertEquals("1 ngày", root.findViewById<TextView>(R.id.widget_streak).text.toString())
             listOf(android.R.id.background, R.id.widget_summary, R.id.widget_focus, R.id.widget_meditation).forEach { id ->
                 val view = root.findViewById<View>(id)

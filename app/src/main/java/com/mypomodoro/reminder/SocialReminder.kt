@@ -13,19 +13,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.res.Configuration
-import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
-import android.view.Gravity
-import android.view.WindowManager
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
 import com.mypomodoro.MainActivity
 import com.mypomodoro.PomodoroApp
 import com.mypomodoro.settings.ReminderOptions
@@ -40,12 +32,10 @@ class SocialReminder : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val usage by lazy { getSystemService(UsageStatsManager::class.java) }
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
-    private val windows by lazy { getSystemService(WindowManager::class.java) }
-    private var view: LinearLayout? = null
     private var currentPackage: String? = null
     private val settings get() = (application as PomodoroApp).settings
     private var options = ReminderOptions()
-    private var cadence = ReminderCadence()
+    private var cadence = ReminderCadence(options.minutes * 60_000L)
     private var screenGeneration = 0
     private var cursor = 0L
     private var monitor: Job? = null
@@ -75,7 +65,6 @@ class SocialReminder : Service() {
         monitor = scope.launch {
             while (isActive && settings.reminderEnabled && settings.reminder.value.apps.isNotEmpty() &&
                 permissions(this@SocialReminder).granted) {
-                if (!Settings.canDrawOverlays(this@SocialReminder)) hidePrompt()
                 poll()
                 delay(1_000)
             }
@@ -87,13 +76,11 @@ class SocialReminder : Service() {
     private fun updateOptions(value: ReminderOptions) {
         options = value
         cadence = ReminderCadence(value.minutes * 60_000L)
-        hidePrompt()
     }
 
     private fun clearUsage() {
         currentPackage = null
         cadence.reset()
-        hidePrompt()
     }
 
     private suspend fun poll() {
@@ -137,15 +124,13 @@ class SocialReminder : Service() {
                 currentPackage = pkg
                 if (!options.tracks(pkg)) {
                     cadence.reset()
-                    hidePrompt()
                 }
             }
         }
         val id = currentPackage ?: return
         if (options.tracks(id) && cadence.tick(SystemClock.elapsedRealtime())) {
             val label = reminderAppLabel(this, id)
-            val shown = Settings.canDrawOverlays(this) && showPrompt(label, options.minutes)
-            if (!shown && canNotify(this)) showNotification(label, options.minutes)
+            if (canNotify(this)) showNotification(label, options.minutes)
         }
     }
 
@@ -179,62 +164,6 @@ class SocialReminder : Service() {
         runCatching { notifications.notify(PROMPT_ID, prompt) }
     }
 
-    private fun showPrompt(app: String, minutes: Int): Boolean {
-        hidePrompt()
-        val systemDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        val dark = settings.appearance.value.isDark(systemDark)
-        fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(24), dp(22), dp(24), dp(16))
-            background = GradientDrawable().apply {
-                setColor(if (dark) 0xFF23352A.toInt() else 0xFFE2EDE1.toInt())
-                cornerRadius = dp(24).toFloat()
-            }
-            addView(TextView(context).apply {
-                text = "$app  $minutes phút"
-                textSize = 15f
-                setTextColor(if (dark) 0xFFBCCFC0.toInt() else 0xFF527361.toInt())
-            })
-            addView(TextView(context).apply {
-                text = "Đến lúc tập trung"
-                textSize = 24f
-                setTextColor(if (dark) 0xFFE4EFE2.toInt() else 0xFF294437.toInt())
-                setPadding(0, dp(4), 0, dp(12))
-            })
-            addView(Button(context).apply {
-                text = "Tập trung"
-                isAllCaps = false
-                setOnClickListener {
-                    val open = Intent(context, MainActivity::class.java).setAction(MainActivity.OPEN_FOCUS)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    // On recent Android versions the visible, authorized overlay allows this launch.
-                    runCatching { startActivity(open) }
-                    clearUsage()
-                }
-            })
-            addView(Button(context).apply {
-                text = "Bỏ qua"
-                isAllCaps = false
-                setOnClickListener { hidePrompt() }
-            })
-        }
-        val params = WindowManager.LayoutParams(
-            minOf(dp(360), (resources.displayMetrics.widthPixels - dp(32)).coerceAtLeast(dp(180))),
-            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.CENTER }
-        if (runCatching { windows.addView(panel, params) }.isFailure) return false
-        view = panel
-        return true
-    }
-
-    private fun hidePrompt() {
-        view?.let { runCatching { windows.removeView(it) } }
-        view = null
-    }
-
     override fun onDestroy() {
         scope.cancel()
         if (receiverRegistered) unregisterReceiver(screen)
@@ -254,7 +183,6 @@ class SocialReminder : Service() {
 
         fun permissions(context: Context) = ReminderPermissions(
             usage = hasUsageAccess(context),
-            overlay = Settings.canDrawOverlays(context),
             notifications = canNotify(context),
         )
 

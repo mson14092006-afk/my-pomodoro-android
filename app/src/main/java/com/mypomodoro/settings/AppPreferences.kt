@@ -14,10 +14,10 @@ enum class Appearance(val label: String) {
     }
 }
 
-val reminderIntervals = listOf(15, 30, 45)
+val reminderIntervals = listOf(5, 10, 30)
 
 data class ReminderOptions(
-    val minutes: Int = 15,
+    val minutes: Int = 10,
     val apps: Set<String> = emptySet(),
 ) {
     fun tracks(packageName: String?) = packageName != null && packageName in apps
@@ -25,10 +25,9 @@ data class ReminderOptions(
 
 data class ReminderPermissions(
     val usage: Boolean = false,
-    val overlay: Boolean = false,
     val notifications: Boolean = false,
 ) {
-    val granted get() = usage && (overlay || notifications)
+    val granted get() = usage && notifications
 }
 
 class AppPreferences(context: Context) {
@@ -45,7 +44,7 @@ class AppPreferences(context: Context) {
         Appearance.entries.firstOrNull { it.name == storage.getString("appearance", null) } ?: Appearance.SYSTEM
     )
     private val _reminder = MutableStateFlow(ReminderOptions(
-        minutes = storage.getInt("reminder_minutes", 15).takeIf(reminderIntervals::contains) ?: 15,
+        minutes = storage.getInt("reminder_minutes", 10).takeIf(reminderIntervals::contains) ?: 10,
         apps = storage.getStringSet("reminder_packages", emptySet()).orEmpty().toSet(),
     ))
 

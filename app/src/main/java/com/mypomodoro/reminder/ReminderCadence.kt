@@ -1,6 +1,6 @@
 package com.mypomodoro.reminder
 
-internal class ReminderCadence(private val intervalMillis: Long = 15 * 60_000L) {
+internal class ReminderCadence(private val intervalMillis: Long) {
     private var next: Long? = null
 
     fun tick(now: Long): Boolean {

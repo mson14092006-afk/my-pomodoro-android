@@ -59,6 +59,7 @@ internal fun SettingsScreen(
             NavigationTop("Cài đặt", back)
             SettingsAction("◷", "Nhắc ứng dụng", action = openSocial)
             SettingsAction("⊞", "Thêm widget", end = "+") { widgetHelp = !pinWidget() }
+            TextButton(onClick = { widgetHelp = true }) { Text("Cách thêm widget thủ công") }
             Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Giao diện", Modifier.padding(start = 4.dp), fontWeight = FontWeight.Bold)
@@ -78,7 +79,7 @@ internal fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { widgetHelp = false },
             title = { Text("Thêm widget") },
-            text = { Text("Nhấn giữ màn hình chính → Widget → Chuỗi tập trung.") },
+            text = { Text("Nhấn giữ chỗ trống trên màn hình chính (hoặc chụm hai ngón tay), chọn Widget → My Pomodoro → Chuỗi tập trung. Nhấn giữ widget và kéo ra màn hình chính.") },
             confirmButton = { TextButton(onClick = { widgetHelp = false }) { Text("Đóng") } },
         )
     }
@@ -118,7 +119,6 @@ internal fun SocialSettingsScreen(
     setMinutes: (Int) -> Unit,
     setApps: (Set<String>) -> Unit,
     grantUsage: () -> Unit,
-    grantOverlay: () -> Unit,
     grantReminderNotification: () -> Unit,
     back: () -> Unit,
 ) {
@@ -126,9 +126,13 @@ internal fun SocialSettingsScreen(
     var choosingApps by rememberSaveable { mutableStateOf(false) }
     if (choosingApps) {
         ReminderAppPicker(options.apps, { choosingApps = false }) { packages ->
+            val enableFirstSelection = options.apps.isEmpty() && packages.isNotEmpty()
             setApps(packages)
-            if (packages.isEmpty()) toggleReminder(false)
-            error = false
+            error = when {
+                packages.isEmpty() -> !toggleReminder(false)
+                enableFirstSelection -> !toggleReminder(true)
+                else -> false
+            }
             choosingApps = false
         }
         return
@@ -142,15 +146,13 @@ internal fun SocialSettingsScreen(
         SwitchRow("Bật nhắc", running, running || options.apps.isNotEmpty()) {
             error = !toggleReminder(it)
         }
-        if (!permissions.usage || !permissions.overlay) {
-            Text("Trong cài đặt Android, chọn My Pomodoro rồi bật quyền.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (options.apps.isNotEmpty() && !permissions.usage) {
+            Text("Cấp quyền truy cập sử dụng cho My Pomodoro để tính thời gian trên các ứng dụng đã chọn.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SettingsAction("1", "Quyền truy cập sử dụng", action = grantUsage)
         }
-        if (!permissions.usage) SettingsAction("1", "Quyền truy cập sử dụng", action = grantUsage)
-        if (!permissions.overlay) {
-            SettingsAction("2", "Hiển thị trên ứng dụng khác", action = grantOverlay)
-            if (!permissions.notifications) {
-                TextButton(onClick = grantReminderNotification) { Text("Dùng thông báo thay thế") }
-            }
+        if (options.apps.isNotEmpty() && !permissions.notifications) {
+            SettingsAction("2", "Cho phép thông báo", action = grantReminderNotification)
         }
         if (error) Text("Chưa bật được lời nhắc", color = MaterialTheme.colorScheme.error)
         Spacer(Modifier.height(4.dp))
@@ -164,8 +166,8 @@ internal fun SocialSettingsScreen(
         Text(
             when {
                 options.apps.isEmpty() -> "Chọn ít nhất một ứng dụng"
-                running && !permissions.overlay -> "Đang nhắc bằng thông báo"
-                else -> "Bỏ qua sẽ nhắc lại"
+                running -> "Đang nhắc bằng thông báo"
+                else -> "Bật nhắc để nhận thông báo khi đến mốc đã chọn."
             },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp),

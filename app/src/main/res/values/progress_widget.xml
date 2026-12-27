@@ -1,10 +1,11 @@
 <resources>
     <string name="widget_title">Chuỗi tập trung</string>
     <string name="widget_description">Chuỗi ngày và mục tiêu tập trung</string>
-    <color name="widget_surface">#E2EDE1</color>
-    <color name="widget_ink">#294437</color>
-    <color name="widget_focus_surface">#C9DDCB</color>
-    <color name="widget_meditation_surface">#E3D9EF</color>
-    <color name="widget_flame_muted">#A1B7A7</color>
-    <color name="widget_today_outline">#62836C</color>
+    <color name="widget_surface">#14241C</color>
+    <color name="widget_ink">#E8F0E9</color>
+    <color name="widget_accent">#B4D8BA</color>
+    <color name="widget_focus_surface">#304A3D</color>
+    <color name="widget_meditation_surface">#3E354F</color>
+    <color name="widget_flame_muted">#688678</color>
+    <color name="widget_today_outline">#B4D8BA</color>
 </resources>

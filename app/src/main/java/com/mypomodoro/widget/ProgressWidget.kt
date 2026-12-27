@@ -88,7 +88,7 @@ class ProgressWidget : AppWidgetProvider() {
                 setOnClickPendingIntent(R.id.widget_summary, openStreak)
                 setOnClickPendingIntent(R.id.widget_focus, openFocus)
                 setOnClickPendingIntent(R.id.widget_meditation, openMeditation)
-                setTextViewText(R.id.widget_level, "$tier  $title")
+                setTextViewText(R.id.widget_level, "$tier $title")
                 setTextViewText(R.id.widget_streak, streak)
                 setContentDescription(R.id.widget_summary, "$tier, $title, $streak")
             }

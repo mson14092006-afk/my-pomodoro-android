@@ -1,6 +1,10 @@
 package com.mypomodoro.ui.screens
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.activity.compose.BackHandler
+import android.widget.ImageView
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,7 +14,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -19,7 +25,10 @@ import androidx.compose.ui.unit.sp
 import com.mypomodoro.settings.Appearance
 import com.mypomodoro.settings.ReminderOptions
 import com.mypomodoro.settings.ReminderPermissions
-import com.mypomodoro.settings.SocialApp
+import com.mypomodoro.settings.InstalledApp
+import com.mypomodoro.settings.installedReminderApps
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.mypomodoro.settings.reminderIntervals
 
 @Composable
@@ -48,7 +57,7 @@ internal fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             NavigationTop("Cài đặt", back)
-            SettingsAction("◷", "Nhắc mạng xã hội", action = openSocial)
+            SettingsAction("◷", "Nhắc ứng dụng", action = openSocial)
             SettingsAction("⊞", "Thêm widget", end = "+") { widgetHelp = !pinWidget() }
             Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -107,18 +116,29 @@ internal fun SocialSettingsScreen(
     permissions: ReminderPermissions,
     toggleReminder: (Boolean) -> Boolean,
     setMinutes: (Int) -> Unit,
-    setApp: (SocialApp, Boolean) -> Unit,
+    setApps: (Set<String>) -> Unit,
     grantUsage: () -> Unit,
     grantOverlay: () -> Unit,
     grantReminderNotification: () -> Unit,
     back: () -> Unit,
 ) {
     var error by remember { mutableStateOf(false) }
+    var choosingApps by rememberSaveable { mutableStateOf(false) }
+    if (choosingApps) {
+        ReminderAppPicker(options.apps, { choosingApps = false }) { packages ->
+            setApps(packages)
+            if (packages.isEmpty()) toggleReminder(false)
+            error = false
+            choosingApps = false
+        }
+        return
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        NavigationTop("Nhắc mạng xã hội", back)
+        NavigationTop("Nhắc ứng dụng", back)
+        SettingsAction("⊞", "Chọn ứng dụng", end = "${options.apps.size}  ›") { choosingApps = true }
         SwitchRow("Bật nhắc", running, running || options.apps.isNotEmpty()) {
             error = !toggleReminder(it)
         }
@@ -141,13 +161,6 @@ internal fun SocialSettingsScreen(
             }
         }
         Spacer(Modifier.height(4.dp))
-        SocialApp.entries.forEach { app ->
-            SwitchRow(app.label, app in options.apps, true, app) { checked ->
-                setApp(app, checked)
-                if (!checked && running && options.apps == setOf(app)) toggleReminder(false)
-                error = false
-            }
-        }
         Text(
             when {
                 options.apps.isEmpty() -> "Chọn ít nhất một ứng dụng"
@@ -165,7 +178,6 @@ private fun SwitchRow(
     label: String,
     checked: Boolean,
     enabled: Boolean,
-    app: SocialApp? = null,
     change: (Boolean) -> Unit,
 ) {
     Surface(
@@ -176,22 +188,63 @@ private fun SwitchRow(
             Modifier.heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (app != null) {
-                val (mark, background) = when (app) {
-                    SocialApp.FACEBOOK -> "f" to Color(0xFF1766CE)
-                    SocialApp.TIKTOK -> "♪" to Color(0xFF202027)
-                    SocialApp.INSTAGRAM -> "◎" to Color(0xFFAE3B70)
-                }
-                Box(Modifier.size(34.dp).background(background, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                    Text(mark, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.width(10.dp))
-            }
             Text(label, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
             Switch(
                 checked = checked, enabled = enabled, onCheckedChange = change,
                 modifier = Modifier.semantics { contentDescription = label },
             )
         }
+    }
+}
+
+@Composable
+private fun ReminderAppPicker(selected: Set<String>, back: () -> Unit, save: (Set<String>) -> Unit) {
+    val context = LocalContext.current
+    val installed by produceState<List<InstalledApp>?>(null, context) {
+        value = withContext(Dispatchers.IO) { installedReminderApps(context.applicationContext) }
+    }
+    var search by rememberSaveable { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf(ArrayList(selected)) }
+    val apps = installed
+    val visible = remember(apps, search) {
+        val query = search.trim()
+        apps.orEmpty().filter {
+            it.label.contains(query, ignoreCase = true) || it.packageName.contains(query, ignoreCase = true)
+        }
+    }
+    BackHandler(onBack = back)
+    Column(Modifier.fillMaxSize().padding(vertical = 12.dp)) {
+        NavigationTop("Chọn ứng dụng", back)
+        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(),
+            singleLine = true, label = { Text("Tìm ứng dụng") })
+        Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp)) {
+            when {
+                apps == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                visible.isEmpty() -> Text("Không tìm thấy ứng dụng", Modifier.align(Alignment.Center))
+                else -> LazyColumn(Modifier.fillMaxSize()) {
+                    items(visible, key = { it.packageName }) { app ->
+                        val checked = app.packageName in draft
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                .toggleable(checked, role = Role.Checkbox) { wanted ->
+                                    draft = ArrayList(if (wanted) draft + app.packageName else draft - app.packageName)
+                                }.padding(horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AndroidView(factory = { ImageView(it) }, modifier = Modifier.size(34.dp),
+                                update = { it.setImageDrawable(app.icon) })
+                            Spacer(Modifier.width(12.dp))
+                            Text(app.label, Modifier.weight(1f))
+                            Checkbox(checked, onCheckedChange = null)
+                        }
+                    }
+                }
+            }
+        }
+        Button(
+            enabled = apps != null,
+            onClick = { save(apps.orEmpty().map(InstalledApp::packageName).toSet().intersect(draft.toSet())) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text("Lưu") }
     }
 }

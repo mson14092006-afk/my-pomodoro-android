@@ -14,19 +14,13 @@ enum class Appearance(val label: String) {
     }
 }
 
-enum class SocialApp(val label: String, vararg val packages: String) {
-    FACEBOOK("Facebook", "com.facebook.katana", "com.facebook.lite"),
-    TIKTOK("TikTok", "com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.zhiliaoapp.musically.go"),
-    INSTAGRAM("Instagram", "com.instagram.android", "com.instagram.lite"),
-}
-
 val reminderIntervals = listOf(15, 30, 45)
 
 data class ReminderOptions(
     val minutes: Int = 15,
-    val apps: Set<SocialApp> = SocialApp.entries.toSet(),
+    val apps: Set<String> = emptySet(),
 ) {
-    fun appFor(packageName: String?): SocialApp? = apps.firstOrNull { packageName in it.packages }
+    fun tracks(packageName: String?) = packageName != null && packageName in apps
 }
 
 data class ReminderPermissions(
@@ -39,12 +33,20 @@ data class ReminderPermissions(
 
 class AppPreferences(context: Context) {
     private val storage = context.getSharedPreferences("app_settings", Context.MODE_PRIVATE)
+    init {
+        if (!storage.contains("reminder_packages")) {
+            // The old switches defaulted to on, so they were not a saved app selection.
+            storage.edit().putStringSet("reminder_packages", emptySet())
+                .putBoolean("reminder_enabled", false).apply()
+        }
+    }
+
     private val _appearance = MutableStateFlow(
         Appearance.entries.firstOrNull { it.name == storage.getString("appearance", null) } ?: Appearance.SYSTEM
     )
     private val _reminder = MutableStateFlow(ReminderOptions(
         minutes = storage.getInt("reminder_minutes", 15).takeIf(reminderIntervals::contains) ?: 15,
-        apps = SocialApp.entries.filter { storage.getBoolean(it.name, true) }.toSet(),
+        apps = storage.getStringSet("reminder_packages", emptySet()).orEmpty().toSet(),
     ))
 
     val appearance = _appearance.asStateFlow()
@@ -64,9 +66,11 @@ class AppPreferences(context: Context) {
         _reminder.value = _reminder.value.copy(minutes = minutes)
     }
 
-    fun setReminderApp(app: SocialApp, enabled: Boolean) {
-        storage.edit().putBoolean(app.name, enabled).apply()
-        val current = _reminder.value
-        _reminder.value = current.copy(apps = if (enabled) current.apps + app else current.apps - app)
+    fun setReminderApps(packages: Set<String>) {
+        val selected = packages.toSet()
+        storage.edit().putStringSet("reminder_packages", selected).also {
+            if (selected.isEmpty()) it.putBoolean("reminder_enabled", false)
+        }.apply()
+        _reminder.value = _reminder.value.copy(apps = selected)
     }
 }

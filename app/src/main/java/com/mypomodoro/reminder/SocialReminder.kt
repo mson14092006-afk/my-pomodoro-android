@@ -29,6 +29,7 @@ import android.widget.TextView
 import com.mypomodoro.MainActivity
 import com.mypomodoro.PomodoroApp
 import com.mypomodoro.settings.ReminderOptions
+import com.mypomodoro.settings.reminderAppLabel
 import com.mypomodoro.settings.ReminderPermissions
 import com.mypomodoro.R
 import kotlinx.coroutines.*
@@ -60,7 +61,7 @@ class SocialReminder : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) settings.reminderEnabled = false
-        if (!settings.reminderEnabled || !permissions(this).granted) {
+        if (!settings.reminderEnabled || settings.reminder.value.apps.isEmpty() || !permissions(this).granted) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -72,7 +73,8 @@ class SocialReminder : Service() {
         registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED)
         receiverRegistered = true
         monitor = scope.launch {
-            while (isActive && permissions(this@SocialReminder).granted) {
+            while (isActive && settings.reminderEnabled && settings.reminder.value.apps.isNotEmpty() &&
+                permissions(this@SocialReminder).granted) {
                 if (!Settings.canDrawOverlays(this@SocialReminder)) hidePrompt()
                 poll()
                 delay(1_000)
@@ -133,16 +135,17 @@ class SocialReminder : Service() {
         for ((type, pkg) in updates) {
             if (type == UsageEvents.Event.ACTIVITY_RESUMED) {
                 currentPackage = pkg
-                if (options.appFor(pkg) == null) {
+                if (!options.tracks(pkg)) {
                     cadence.reset()
                     hidePrompt()
                 }
             }
         }
-        val app = options.appFor(currentPackage) ?: return
-        if (cadence.tick(SystemClock.elapsedRealtime())) {
-            val shown = Settings.canDrawOverlays(this) && showPrompt(app.label, options.minutes)
-            if (!shown && canNotify(this)) showNotification(app.label, options.minutes)
+        val id = currentPackage ?: return
+        if (options.tracks(id) && cadence.tick(SystemClock.elapsedRealtime())) {
+            val label = reminderAppLabel(this, id)
+            val shown = Settings.canDrawOverlays(this) && showPrompt(label, options.minutes)
+            if (!shown && canNotify(this)) showNotification(label, options.minutes)
         }
     }
 
@@ -154,7 +157,7 @@ class SocialReminder : Service() {
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Nhắc tập trung")
-            .setContentText("Nhắc mạng xã hội đang bật")
+            .setContentText("Nhắc ứng dụng đang bật")
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Tắt", stop).build())
             .build()

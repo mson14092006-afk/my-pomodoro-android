@@ -84,7 +84,7 @@ class ProgressWidget : AppWidgetProvider() {
             val openFocus = open(MainActivity.OPEN_FOCUS)
             val openMeditation = open(MainActivity.OPEN_MEDITATION)
             fun card(layout: Int) = RemoteViews(context.packageName, layout).apply {
-                setOnClickPendingIntent(R.id.widget_card, openStreak)
+                setOnClickPendingIntent(android.R.id.background, openStreak)
                 setOnClickPendingIntent(R.id.widget_summary, openStreak)
                 setOnClickPendingIntent(R.id.widget_focus, openFocus)
                 setOnClickPendingIntent(R.id.widget_meditation, openMeditation)
@@ -105,7 +105,7 @@ class ProgressWidget : AppWidgetProvider() {
                     setContentDescription(cell.card, "$label ${date.dayOfMonth}, $state${if (date == today) ", hôm nay" else ""}")
                 }
             }
-            return mapOf(SizeF(110f, 84f) to card(R.layout.widget_small), SizeF(244f, 116f) to wide)
+            return mapOf(SizeF(110f, 84f) to card(R.layout.widget_small), SizeF(244f, 108f) to wide)
         }
     }
 }

@@ -32,12 +32,12 @@ class SocialReminder : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val usage by lazy { getSystemService(UsageStatsManager::class.java) }
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
-    private var currentPackage: String? = null
+    private val foreground = ReminderForeground()
     private val settings get() = (application as PomodoroApp).settings
     private var options = ReminderOptions()
     private var cadence = ReminderCadence(options.minutes * 60_000L)
     private var screenGeneration = 0
-    private var cursor = 0L
+    private var lastQueryAt: Long? = null
     private var monitor: Job? = null
     private var receiverRegistered = false
     private val screen = object : BroadcastReceiver() {
@@ -59,7 +59,6 @@ class SocialReminder : Service() {
         updateOptions(settings.reminder.value)
         startForeground(710, statusNotification())
         _running.value = true
-        cursor = System.currentTimeMillis()
         registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED)
         receiverRegistered = true
         monitor = scope.launch {
@@ -79,58 +78,56 @@ class SocialReminder : Service() {
     }
 
     private fun clearUsage() {
-        currentPackage = null
+        foreground.clear()
+        lastQueryAt = null
         cadence.reset()
     }
 
+    private fun isScreenAvailable() =
+        getSystemService(PowerManager::class.java).isInteractive &&
+            !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
     private suspend fun poll() {
-        val now = System.currentTimeMillis()
-        if (now < cursor || now - cursor > 10_000L ||
-            !getSystemService(PowerManager::class.java).isInteractive ||
-            getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
-            cursor = now
+        if (!isScreenAvailable()) {
             clearUsage()
             return
         }
+        val now = System.currentTimeMillis()
+        lastQueryAt?.let { previous ->
+            if (now < previous || now - previous > FOREGROUND_HISTORY_MS) clearUsage()
+        }
         val screenAtQuery = screenGeneration
-        val from = cursor
-        cursor = now
+        // Usage events are delivered asynchronously. Re-read recent events and recover the
+        // foreground package from history after starting or losing the tracking session.
+        val lookbackStart = lastQueryAt?.minus(EVENT_OVERLAP_MS) ?: (now - FOREGROUND_HISTORY_MS)
         val updates = withContext(Dispatchers.IO) {
             runCatching {
-                val events = usage.queryEvents(from, now)
+                val events = usage.queryEvents(lookbackStart.coerceAtLeast(0L), now)
                 val event = UsageEvents.Event()
                 buildList {
                     while (events.hasNextEvent()) {
                         events.getNextEvent(event)
-                        add(event.eventType to event.packageName)
+                        if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
+                            add(event.timeStamp to event.packageName)
+                        }
                     }
                 }
             }.getOrNull()
         }
-        if (updates == null) {
-            clearUsage()
-            return
-        }
         // The screen-off broadcast can arrive while reading usage events.
-        if (screenAtQuery != screenGeneration || !getSystemService(PowerManager::class.java).isInteractive ||
-            getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+        if (updates == null || screenAtQuery != screenGeneration || !isScreenAvailable()) {
             clearUsage()
             return
         }
+        lastQueryAt = now
         val currentOptions = settings.reminder.value
         if (options != currentOptions) updateOptions(currentOptions)
-        for ((type, pkg) in updates) {
-            if (type == UsageEvents.Event.ACTIVITY_RESUMED) {
-                currentPackage = pkg
-                if (!options.tracks(pkg)) {
-                    cadence.reset()
-                }
-            }
+        for ((time, pkg) in updates) {
+            if (foreground.resume(time, pkg, options.tracks(pkg))) cadence.reset()
         }
-        val id = currentPackage ?: return
-        if (options.tracks(id) && cadence.tick(SystemClock.elapsedRealtime())) {
-            val label = reminderAppLabel(this, id)
-            if (canNotify(this)) showNotification(label, options.minutes)
+        val id = foreground.packageName ?: return
+        if (options.tracks(id) && cadence.tick(SystemClock.elapsedRealtime()) && canNotify(this)) {
+            showNotification(reminderAppLabel(this, id), options.minutes)
         }
     }
 
@@ -149,7 +146,7 @@ class SocialReminder : Service() {
     }
 
     private fun showNotification(app: String, minutes: Int) {
-        notifications.createNotificationChannel(NotificationChannel(PROMPT_CHANNEL, "Lời nhắc mạng xã hội", NotificationManager.IMPORTANCE_HIGH))
+        notifications.createNotificationChannel(NotificationChannel(PROMPT_CHANNEL, "Lời nhắc ứng dụng", NotificationManager.IMPORTANCE_HIGH))
         val open = PendingIntent.getActivity(this, 710,
             Intent(this, MainActivity::class.java).setAction(MainActivity.OPEN_FOCUS)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -177,6 +174,8 @@ class SocialReminder : Service() {
         private const val CHANNEL = "social_reminder"
         private const val PROMPT_CHANNEL = "social_reminder_alerts"
         private const val PROMPT_ID = 711
+        private const val EVENT_OVERLAP_MS = 15_000L
+        private const val FOREGROUND_HISTORY_MS = 30 * 60_000L
         private const val STOP = "com.mypomodoro.STOP_REMINDER"
         private val _running = MutableStateFlow(false)
         val running = _running.asStateFlow()

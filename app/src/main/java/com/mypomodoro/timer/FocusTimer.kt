@@ -13,7 +13,7 @@ import com.mypomodoro.PomodoroApp
 import com.mypomodoro.data.repository.FocusRepository
 import com.mypomodoro.domain.model.Session
 import com.mypomodoro.screenpinning.ScreenPinning
-import com.mypomodoro.domain.usecase.DayProgress
+import com.mypomodoro.domain.usecase.totalXp
 import com.mypomodoro.domain.usecase.completedStreak
 import com.mypomodoro.domain.usecase.level
 import com.mypomodoro.domain.usecase.rank
@@ -150,8 +150,8 @@ class FocusTimer(private val context: Context, private val repository: FocusRepo
             val before = repository.days.first()
             if (repository.credit(value)) {
                 val after = repository.days.first()
-                val previousXp = before.values.sumOf(DayProgress::xp)
-                val xp = after.values.sumOf(DayProgress::xp)
+                val previousXp = totalXp(before.values)
+                val xp = totalXp(after.values)
                 if (level(xp) > level(previousXp)) {
                     _reward.value = Reward(level(xp), rank(xp).takeIf { it != rank(previousXp) })
                 }

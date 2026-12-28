@@ -12,6 +12,7 @@ import com.mypomodoro.MainActivity
 import com.mypomodoro.PomodoroApp
 import com.mypomodoro.R
 import com.mypomodoro.domain.usecase.DayProgress
+import com.mypomodoro.domain.usecase.totalXp
 import com.mypomodoro.domain.usecase.completedStreak
 import com.mypomodoro.domain.usecase.level
 import com.mypomodoro.domain.usecase.rank
@@ -71,7 +72,7 @@ class ProgressWidget : AppWidgetProvider() {
             today: LocalDate,
         ): Map<SizeF, RemoteViews> {
             val monday = today.minusDays(today.dayOfWeek.value - 1L)
-            val xp = days.values.sumOf(DayProgress::xp)
+            val xp = totalXp(days.values)
             val streak = "${completedStreak(days, today)} ngày"
             val tier = "Cấp ${level(xp)}"
             val title = rank(xp).title

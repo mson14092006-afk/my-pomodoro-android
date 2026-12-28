@@ -168,6 +168,8 @@ internal fun SocialSettingsScreen(
                 Choice("$minutes phút", options.minutes == minutes, true, Modifier.weight(1f)) { setMinutes(minutes) }
             }
         }
+        Text("Trừ XP sau mỗi 30 phút sử dụng liên tục: −2, −4, −6 rồi −8 XP. Tối đa 20 XP/ngày.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
         Text(
             when {

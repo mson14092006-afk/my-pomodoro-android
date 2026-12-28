@@ -13,17 +13,21 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.sqlite.SQLiteException
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import com.mypomodoro.MainActivity
 import com.mypomodoro.PomodoroApp
 import com.mypomodoro.settings.ReminderOptions
 import com.mypomodoro.settings.reminderAppLabel
 import com.mypomodoro.settings.ReminderPermissions
 import com.mypomodoro.R
+import com.mypomodoro.widget.ProgressWidget
+import java.time.LocalDate
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +37,9 @@ class SocialReminder : Service() {
     private val usage by lazy { getSystemService(UsageStatsManager::class.java) }
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
     private val foreground = ReminderForeground()
-    private val settings get() = (application as PomodoroApp).settings
+    private val app get() = application as PomodoroApp
+    private val settings get() = app.settings
+    private val penalty = UsageXpPenalty()
     private var options = ReminderOptions()
     private var cadence = ReminderCadence(options.minutes * 60_000L)
     private var screenGeneration = 0
@@ -73,6 +79,7 @@ class SocialReminder : Service() {
     }
 
     private fun updateOptions(value: ReminderOptions) {
+        if (options.apps != value.apps) penalty.reset()
         options = value
         cadence = ReminderCadence(value.minutes * 60_000L)
     }
@@ -80,7 +87,12 @@ class SocialReminder : Service() {
     private fun clearUsage() {
         foreground.clear()
         lastQueryAt = null
+        resetCadences()
+    }
+
+    private fun resetCadences() {
         cadence.reset()
+        penalty.reset()
     }
 
     private fun isScreenAvailable() =
@@ -123,12 +135,31 @@ class SocialReminder : Service() {
         val currentOptions = settings.reminder.value
         if (options != currentOptions) updateOptions(currentOptions)
         for ((time, pkg) in updates) {
-            if (foreground.resume(time, pkg, options.tracks(pkg))) cadence.reset()
+            if (foreground.resume(time, pkg, options.tracks(pkg))) resetCadences()
         }
         val id = foreground.packageName ?: return
-        if (options.tracks(id) && cadence.tick(SystemClock.elapsedRealtime()) && canNotify(this)) {
-            showNotification(reminderAppLabel(this, id), options.minutes)
+        if (!options.tracks(id)) return
+        val elapsed = SystemClock.elapsedRealtime()
+        val reminderDue = cadence.tick(elapsed)
+        val deducted = deductDueXp(elapsed, screenAtQuery)
+        if ((reminderDue || deducted > 0) && canNotify(this)) {
+            if (deducted > 0) cadence.restart(elapsed)
+            showNotification(reminderAppLabel(this, id), options.minutes, deducted)
         }
+    }
+
+    private suspend fun deductDueXp(elapsed: Long, screenAtQuery: Int): Int {
+        val due = penalty.due(elapsed)
+        if (due == 0) return 0
+        val deducted = try {
+            app.repository.deductUsageXp(LocalDate.now(), due)
+        } catch (failure: SQLiteException) {
+            Log.w("SocialReminder", "Could not save usage XP deduction", failure)
+            return 0
+        }
+        if (screenAtQuery == screenGeneration) penalty.account(due)
+        if (deducted > 0) ProgressWidget.refresh(this)
+        return deducted
     }
 
     private fun statusNotification(): Notification {
@@ -145,7 +176,7 @@ class SocialReminder : Service() {
             .build()
     }
 
-    private fun showNotification(app: String, minutes: Int) {
+    private fun showNotification(app: String, minutes: Int, deducted: Int) {
         notifications.createNotificationChannel(NotificationChannel(PROMPT_CHANNEL, "Lời nhắc ứng dụng", NotificationManager.IMPORTANCE_HIGH))
         val open = PendingIntent.getActivity(this, 710,
             Intent(this, MainActivity::class.java).setAction(MainActivity.OPEN_FOCUS)
@@ -154,8 +185,9 @@ class SocialReminder : Service() {
         val prompt = Notification.Builder(this, PROMPT_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Đến lúc tập trung")
-            .setContentText("$app  $minutes phút")
+            .setContentText(if (deducted > 0) "$app · −$deducted XP" else "$app · $minutes phút")
             .setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, "Về tập trung", open).build())
             .setAutoCancel(true)
             .build()
         runCatching { notifications.notify(PROMPT_ID, prompt) }

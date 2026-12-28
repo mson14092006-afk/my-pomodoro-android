@@ -6,9 +6,11 @@ internal class ReminderCadence(private val intervalMillis: Long) {
     fun tick(now: Long): Boolean {
         val due = next
         if (due != null && now < due) return false
-        next = now + intervalMillis
+        restart(now)
         return due != null
     }
+
+    fun restart(now: Long) { next = now + intervalMillis }
 
     fun reset() { next = null }
 }

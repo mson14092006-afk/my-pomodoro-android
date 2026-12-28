@@ -72,7 +72,7 @@ fun FocusApp(
     val sounds by model.sounds.plan.collectAsStateWithLifecycle()
     var picker by remember { mutableStateOf(false) }
     var screen by rememberSaveable { mutableStateOf(FocusScreen.HOME) }
-    val xp = days.values.sumOf(DayProgress::xp)
+    val xp = totalXp(days.values)
     val currentRank = rank(xp)
     var meditation by rememberSaveable { mutableStateOf(false) }
     var length by rememberSaveable { mutableIntStateOf(10) }

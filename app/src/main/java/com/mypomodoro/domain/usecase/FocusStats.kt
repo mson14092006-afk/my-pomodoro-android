@@ -4,6 +4,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 const val GOAL_MINUTES = 60
+const val DAILY_XP_PENALTY_LIMIT = 20
 val durations = listOf(10, 30, 60)
 
 fun selectedDuration(value: Int?): Int = value?.takeIf(durations::contains) ?: 30
@@ -28,13 +29,16 @@ val meditationDurations = listOf(5, 10, 15, 30, 60)
 
 const val MEDITATION_GOAL = 5
 
-data class DayProgress(val focus: Int = 0, val meditation: Int = 0) {
+data class DayProgress(val focus: Int = 0, val meditation: Int = 0, val xpLost: Int = 0) {
     val complete get() = focus >= GOAL_MINUTES || meditation >= MEDITATION_GOAL
     val xp get() = (if (focus >= GOAL_MINUTES) 20 else 0) + (if (meditation >= MEDITATION_GOAL) 40 else 0)
 
     fun add(minutes: Int, isMeditation: Boolean) =
         if (isMeditation) copy(meditation = meditation + minutes) else copy(focus = focus + minutes)
 }
+
+fun totalXp(days: Collection<DayProgress>): Int =
+    days.sumOf { it.xp - it.xpLost }.coerceAtLeast(0)
 
 fun completedStreak(days: Map<LocalDate, DayProgress>, today: LocalDate): Int {
     var date = if (days[today]?.complete == true) today else today.minusDays(1)
